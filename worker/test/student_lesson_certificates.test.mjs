@@ -145,6 +145,11 @@ test('Student Lesson Completion Certificate E2E Lifecycle', async (t) => {
       ('cst-alpha', 'student-alpha', 'TERMS', 'DEFAULT', 'ACCEPTED', '1.0.0', 'evt-terms-alpha', CURRENT_TIMESTAMP),
       ('cst-bravo', 'student-bravo', 'TERMS', 'DEFAULT', 'ACCEPTED', '1.0.0', 'evt-terms-bravo', CURRENT_TIMESTAMP),
       ('cst-admin', 'admin-master', 'TERMS', 'DEFAULT', 'ACCEPTED', '1.0.0', 'evt-terms-admin', CURRENT_TIMESTAMP);
+
+    INSERT INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+    VALUES
+      ('ent-alpha', 'student-alpha', 'STUDENT', 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement'),
+      ('ent-bravo', 'student-bravo', 'STUDENT', 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement');
   `);
 
   // Setup module, chapter, and lesson

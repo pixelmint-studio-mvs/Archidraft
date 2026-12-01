@@ -8,9 +8,15 @@ import 'api_client_io.dart' if (dart.library.html) 'api_client_web.dart' as plat
 class ApiClient {
   final FirebaseAuth _firebaseAuth;
   final String baseUrl;
+  final http.Client _httpClient;
 
-  ApiClient(this._firebaseAuth, {String? baseUrl, bool? isRelease})
-      : baseUrl = resolveBaseUrl(overrideUrl: baseUrl, isRelease: isRelease);
+  ApiClient(
+    this._firebaseAuth, {
+    String? baseUrl,
+    bool? isRelease,
+    http.Client? httpClient,
+  })  : baseUrl = resolveBaseUrl(overrideUrl: baseUrl, isRelease: isRelease),
+        _httpClient = httpClient ?? http.Client();
 
   /// Resolves and validates the base API URL.
   ///
@@ -114,14 +120,36 @@ class ApiClient {
   Future<dynamic> get(String path, {Map<String, String>? queryParams}) async {
     final uri = buildUri(path, queryParams);
     final headers = await _getHeaders();
-    final response = await http.get(uri, headers: headers);
+    final response = await _httpClient.get(uri, headers: headers);
+    return _handleResponse(response);
+  }
+
+  /// Fetches a public Worker endpoint without requiring a signed-in Firebase user.
+  Future<dynamic> getPublic(String path, {Map<String, String>? queryParams}) async {
+    final uri = buildUri(path, queryParams);
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    final user = _firebaseAuth.currentUser;
+    if (user != null) {
+      try {
+        final token = await user.getIdToken();
+        if (token != null && token.isNotEmpty) {
+          headers['Authorization'] = 'Bearer $token';
+        }
+        if (stagingTestUids.contains(user.uid)) {
+          headers['X-Staging-Test-Mode'] = 'workflow-e2e';
+        }
+      } catch (_) {
+        // Proceed unauthenticated for public endpoints if token retrieval fails
+      }
+    }
+    final response = await _httpClient.get(uri, headers: headers);
     return _handleResponse(response);
   }
 
   Future<dynamic> post(String path, {Map<String, dynamic>? body}) async {
     final uri = buildUri(path);
     final headers = await _getHeaders();
-    final response = await http.post(
+    final response = await _httpClient.post(
       uri,
       headers: headers,
       body: body != null ? jsonEncode(body) : null,
@@ -132,7 +160,7 @@ class ApiClient {
   Future<dynamic> delete(String path) async {
     final uri = buildUri(path);
     final headers = await _getHeaders();
-    final response = await http.delete(
+    final response = await _httpClient.delete(
       uri,
       headers: headers,
     );
@@ -142,7 +170,7 @@ class ApiClient {
   Future<dynamic> patch(String path, {Map<String, dynamic>? body}) async {
     final uri = buildUri(path);
     final headers = await _getHeaders();
-    final response = await http.patch(
+    final response = await _httpClient.patch(
       uri,
       headers: headers,
       body: body != null ? jsonEncode(body) : null,
@@ -153,7 +181,7 @@ class ApiClient {
   Future<dynamic> put(String path, {Map<String, dynamic>? body}) async {
     final uri = buildUri(path);
     final headers = await _getHeaders();
-    final response = await http.put(
+    final response = await _httpClient.put(
       uri,
       headers: headers,
       body: body != null ? jsonEncode(body) : null,

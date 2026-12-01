@@ -502,6 +502,7 @@ export default function RegistrationsPage() {
                   <th className="px-6 py-4 font-semibold">User</th>
                   <th className="px-6 py-4 font-semibold">Role</th>
                   <th className="px-6 py-4 font-semibold">Submitted</th>
+                  <th className="px-6 py-4 font-semibold">Membership Fee</th>
                   <th className="px-6 py-4 font-semibold">Proof Document</th>
                   <th className="px-6 py-4 font-semibold">Verification Status</th>
                   <th className="px-6 py-4 font-semibold">Review Status</th>
@@ -540,6 +541,31 @@ export default function RegistrationsPage() {
                     <td className="px-6 py-4">{renderRoleBadge(reg.role)}</td>
                     <td className="px-6 py-4 text-xs text-slate-400">
                       {formatDateTime(reg.submitted_at || reg.created_at)}
+                    </td>
+                    <td className="px-6 py-4">
+                      {reg.payment_required ? (
+                        reg.payment_verified ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {reg.payment_amount_paise
+                              ? `Paid ₹${Math.round(Number(reg.payment_amount_paise) / 100).toLocaleString('en-IN')}`
+                              : 'Paid ₹1,000'}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                            <AlertCircle className="w-3 h-3" />
+                            Payment Pending
+                          </span>
+                        )
+                      ) : reg.payment_status === 'PORTAL_OFF' ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                          Payment OFF
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-700/50 text-slate-300">
+                          Free Role
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       {reg.file_name ? (
@@ -666,6 +692,30 @@ export default function RegistrationsPage() {
                     Requested Role
                   </label>
                   <div className="mt-0.5">{renderRoleBadge(selectedReg.role)}</div>
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase font-semibold text-slate-400">
+                    Annual Membership Payment
+                  </label>
+                  <p className="text-sm font-medium mt-0.5">
+                    {selectedReg.payment_required ? (
+                      selectedReg.payment_verified ? (
+                        <span className="text-emerald-400 font-semibold">
+                          Verified Paid ₹{selectedReg.payment_amount_paise ? Math.round(Number(selectedReg.payment_amount_paise) / 100).toLocaleString('en-IN') : '1,000'} INR ({selectedReg.entitlement_status || 'ACTIVE'})
+                        </span>
+                      ) : (
+                        <span className="text-rose-400 font-semibold">
+                          Payment Not Verified ({selectedReg.payment_status || 'UNPAID'}) — Approval Blocked
+                        </span>
+                      )
+                    ) : selectedReg.payment_status === 'PORTAL_OFF' ? (
+                      <span className="text-amber-300 font-semibold">
+                        Portal Payment OFF — Free Approval Enabled (₹0)
+                      </span>
+                    ) : (
+                      <span className="text-slate-300">Complimentary Role (₹0)</span>
+                    )}
+                  </p>
                 </div>
                 <div>
                   <label className="text-[10px] uppercase font-semibold text-slate-400">

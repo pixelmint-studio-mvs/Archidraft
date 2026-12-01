@@ -152,6 +152,13 @@ function seedBaselineData(rawDb) {
     insertEvent.run(eventId, uid, 'idem-' + uid);
     insertConsent.run('cst-' + uid, uid, eventId);
   }
+
+  for (const [uid, role] of [['drg-1', 'DRAUGHTSMAN'], ['drg-2', 'DRAUGHTSMAN']]) {
+    rawDb.prepare(`
+      INSERT INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+      VALUES (?, ?, ?, 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement')
+    `).run('ent-' + uid, uid, role);
+  }
 }
 
 async function testRequest(env, path, options = {}) {

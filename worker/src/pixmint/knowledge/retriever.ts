@@ -10,6 +10,7 @@
 
 import type { BotUserRole, ChatSource, KnowledgeChunk, RetrievalResult } from '../types';
 import { EMBEDDED_KNOWLEDGE_CHUNKS } from './embedded_knowledge';
+import { ARCHITECTURAL_KNOWLEDGE_CHUNKS } from './architectural_knowledge';
 
 const SOURCE_ID_MAP: Record<string, string[]> = {
   'SRC-001': ['docs/01_project/CORE_WORKFLOW.md', 'CORE_WORKFLOW.md'],
@@ -70,7 +71,11 @@ export function retrieveKnowledge(
     .filter((t) => t.length > 2);
 
   const deactivatedSet = normalizeDeactivatedSources(deactivatedSources);
-  const allAvailableChunks = [...EMBEDDED_KNOWLEDGE_CHUNKS, ...extraChunks];
+  const allAvailableChunks = [
+    ...EMBEDDED_KNOWLEDGE_CHUNKS,
+    ...ARCHITECTURAL_KNOWLEDGE_CHUNKS,
+    ...extraChunks,
+  ];
 
   // 1. Role-based isolation filter & deactivation filter
   const accessibleChunks = allAvailableChunks.filter((chunk) => {

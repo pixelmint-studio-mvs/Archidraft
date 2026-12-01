@@ -67,6 +67,7 @@ dependencies:
   model_viewer_plus: ^1.10.0
   webview_flutter_platform_interface: ^2.15.1
   web: ^1.1.1
+  razorpay_flutter: 1.4.7
 
 dev_dependencies:
   flutter_test:

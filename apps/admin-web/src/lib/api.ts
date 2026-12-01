@@ -60,6 +60,12 @@ import {
   DataRetentionPolicy,
   SystemTelemetryReport,
   AdminFinancialSummary,
+  AdminPaymentOverview,
+  AdminPaymentTransaction,
+  AdminSubscriptionRecord,
+  AdminPaymentUserDetail,
+  AdminPaymentReconciliationReport,
+  AdminPaymentAuditLogItem,
 } from './types';
 
 export const API_BASE = (() => {
@@ -72,8 +78,11 @@ export const API_BASE = (() => {
     if (isLocalhost) {
       return 'http://localhost:8787';
     }
-    if (hostname.endsWith('.vercel.app') || window.location.protocol === 'https:') {
+    if (hostname.includes('staging')) {
       return 'https://archi-draft-worker-staging.imserratex.workers.dev';
+    }
+    if (hostname.endsWith('.vercel.app') || window.location.protocol === 'https:') {
+      return 'https://archi-draft-worker.imserratex.workers.dev';
     }
   }
   return 'http://localhost:8787';
@@ -1977,5 +1986,175 @@ export const adminApi = {
         method: 'POST',
       }
     );
+  },
+
+  // ==========================================
+  // SUBSCRIPTION & PAYMENT GOVERNANCE (0029)
+  // ==========================================
+
+  async getPaymentOverview(): Promise<{ success: boolean } & AdminPaymentOverview> {
+    return fetchApi<{ success: boolean } & AdminPaymentOverview>('/api/admin/payments/overview');
+  },
+
+  async getPaymentTransactions(params?: {
+    role?: string;
+    status?: string;
+    search?: string;
+  }): Promise<{ success: boolean; transactions: AdminPaymentTransaction[] }> {
+    const qs = new URLSearchParams();
+    if (params?.role && params.role !== 'ALL') qs.set('role', params.role);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.search?.trim()) qs.set('search', params.search.trim());
+    const q = qs.toString();
+    return fetchApi<{ success: boolean; transactions: AdminPaymentTransaction[] }>(
+      `/api/admin/payments/transactions${q ? `?${q}` : ''}`
+    );
+  },
+
+  async getSubscriptions(params?: {
+    role?: string;
+    status?: string;
+    search?: string;
+  }): Promise<{ success: boolean; subscriptions: AdminSubscriptionRecord[] }> {
+    const qs = new URLSearchParams();
+    if (params?.role && params.role !== 'ALL') qs.set('role', params.role);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.search?.trim()) qs.set('search', params.search.trim());
+    const q = qs.toString();
+    return fetchApi<{ success: boolean; subscriptions: AdminSubscriptionRecord[] }>(
+      `/api/admin/payments/subscriptions${q ? `?${q}` : ''}`
+    );
+  },
+
+  async getUserSubscriptionDetail(userId: string): Promise<AdminPaymentUserDetail> {
+    return fetchApi<AdminPaymentUserDetail>(
+      `/api/admin/payments/subscriptions/${encodeURIComponent(userId)}`
+    );
+  },
+
+  async grantComplimentaryAccess(payload: {
+    userId: string;
+    reason: string;
+    durationDays?: number;
+  }): Promise<{ success: boolean; entitlementId: string; expiresAt: string }> {
+    return fetchApi<{ success: boolean; entitlementId: string; expiresAt: string }>(
+      '/api/admin/payments/entitlements/grant',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async revokeEntitlement(id: string, reason: string): Promise<{ success: boolean }> {
+    return fetchApi<{ success: boolean }>(
+      `/api/admin/payments/entitlements/${encodeURIComponent(id)}/revoke`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      }
+    );
+  },
+
+  async reinstateEntitlement(id: string, reason: string): Promise<{ success: boolean }> {
+    return fetchApi<{ success: boolean }>(
+      `/api/admin/payments/entitlements/${encodeURIComponent(id)}/reinstate`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      }
+    );
+  },
+
+  async extendEntitlement(
+    id: string,
+    days: number,
+    reason: string
+  ): Promise<{ success: boolean; newExpiry: string }> {
+    return fetchApi<{ success: boolean; newExpiry: string }>(
+      `/api/admin/payments/entitlements/${encodeURIComponent(id)}/extend`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ days, reason }),
+      }
+    );
+  },
+
+  async refundPaymentTransaction(
+    paymentId: string,
+    payload: { reason: string; amountPaise?: number }
+  ): Promise<{ success: boolean; refundId: string; refundStatus: string; entitlementRevoked: boolean }> {
+    return fetchApi<{ success: boolean; refundId: string; refundStatus: string; entitlementRevoked: boolean }>(
+      `/api/admin/payments/transactions/${encodeURIComponent(paymentId)}/refund`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async getPaymentReconciliation(): Promise<{ success: boolean; report: AdminPaymentReconciliationReport }> {
+    return fetchApi<{ success: boolean; report: AdminPaymentReconciliationReport }>(
+      '/api/admin/payments/reconciliation'
+    );
+  },
+
+  async getPortalPaymentSettings(): Promise<{
+    success: boolean;
+    settings: {
+      studentPaymentEnabled: boolean;
+      draughtsmanPaymentEnabled: boolean;
+      studentAmountInr: number;
+      studentAmountPaise: number;
+      draughtsmanAmountInr: number;
+      draughtsmanAmountPaise: number;
+      updatedAt: string | null;
+      updatedBy: string | null;
+    };
+  }> {
+    return fetchApi('/api/admin/payments/portal-settings');
+  },
+
+  async updatePortalPaymentSettings(data: {
+    studentPaymentEnabled?: boolean;
+    draughtsmanPaymentEnabled?: boolean;
+    studentAmountInr?: number;
+    draughtsmanAmountInr?: number;
+    reason?: string;
+  }): Promise<{
+    success: boolean;
+    message?: string;
+    settings: {
+      studentPaymentEnabled: boolean;
+      draughtsmanPaymentEnabled: boolean;
+      studentAmountInr: number;
+      studentAmountPaise: number;
+      draughtsmanAmountInr: number;
+      draughtsmanAmountPaise: number;
+      updatedAt: string | null;
+      updatedBy: string | null;
+    };
+  }> {
+    return fetchApi('/api/admin/payments/portal-settings', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async getPaymentAuditLogs(): Promise<{ success: boolean; logs: AdminPaymentAuditLogItem[] }> {
+    return fetchApi<{ success: boolean; logs: AdminPaymentAuditLogItem[] }>(
+      '/api/admin/payments/audit-logs'
+    );
+  },
+
+  async exportPaymentsCsvBlob(): Promise<Blob> {
+    const token = await getAuthToken();
+    const res = await fetch(`${API_BASE}/api/admin/payments/export?format=csv`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      throw new ApiError('Failed to export sanitized payment records.', res.status);
+    }
+    return res.blob();
   },
 };

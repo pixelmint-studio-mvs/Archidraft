@@ -543,6 +543,27 @@ export async function handleSendMessage(c: Context<{ Bindings: PixmintBindings; 
     }
   }
 
+  // Fallback to persisted session messages in D1 if client did not supply history
+  if (history.length === 0) {
+    try {
+      const { results: recentDbMsgs } = await db
+        .prepare(
+          `SELECT sender, content FROM chat_messages
+           WHERE session_id = ?
+           ORDER BY created_at DESC
+           LIMIT ?`
+        )
+        .bind(sessionId, config.historyLimit || 6)
+        .all<any>();
+
+      if (recentDbMsgs && recentDbMsgs.length > 0) {
+        for (const m of recentDbMsgs.reverse()) {
+          history.push({ sender: m.sender, content: m.content });
+        }
+      }
+    } catch (_) {}
+  }
+
   // 8. AI Generation via active adapter
   const adapter = createAiAdapter(c.env);
   let aiResult;

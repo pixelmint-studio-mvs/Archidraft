@@ -120,11 +120,10 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                             textAlign: TextAlign.center,
                           ),
 
-                          const SizedBox(height: AppSpacing.xxxl),
+                          const SizedBox(height: AppSpacing.xxl),
 
                           // ── Role Cards ──
                           _RoleCard(
-                            roleKey: 'ENGINEER',
                             icon: Icons.engineering_outlined,
                             title: 'Engineer/Architect',
                             description: 'Submit structural drawings and track your project through the review and delivery pipeline.',
@@ -136,7 +135,6 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                           const SizedBox(height: AppSpacing.gridGutter),
 
                           _RoleCard(
-                            roleKey: 'DRAUGHTSMAN',
                             icon: Icons.architecture_outlined,
                             title: 'Draughtsman',
                             description: 'Receive, review and deliver precision engineering drawings from your professional workspace.',
@@ -148,7 +146,6 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                           const SizedBox(height: AppSpacing.gridGutter),
 
                           _RoleCard(
-                            roleKey: 'STUDENT',
                             icon: Icons.school_outlined,
                             title: 'Student',
                             description: 'Learn and practice drafting skills with educational projects and guided reviews.',
@@ -157,7 +154,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                                 setState(() => _selectedRole = 'STUDENT'),
                           ),
 
-                          const SizedBox(height: AppSpacing.xxxl),
+                          const SizedBox(height: AppSpacing.xxl),
 
                           // ── CTA ──
                           _ContinueButton(
@@ -262,7 +259,6 @@ class _SmallLogoMark extends StatelessWidget {
 // Hover: surfaceContainer bg
 // ─────────────────────────────────────────────────────────────
 class _RoleCard extends StatefulWidget {
-  final String roleKey;
   final IconData icon;
   final String title;
   final String description;
@@ -270,7 +266,6 @@ class _RoleCard extends StatefulWidget {
   final VoidCallback onTap;
 
   const _RoleCard({
-    required this.roleKey,
     required this.icon,
     required this.title,
     required this.description,
@@ -354,7 +349,7 @@ class _RoleCardState extends State<_RoleCard> {
               ),
               // Main content
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Icon container
                   AnimatedContainer(
@@ -398,7 +393,7 @@ class _RoleCardState extends State<_RoleCard> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.xs),
+                        const SizedBox(height: 6),
                         Text(
                           widget.description,
                           style: AppTypography.bodyMd.copyWith(

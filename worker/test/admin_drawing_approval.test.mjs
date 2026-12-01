@@ -157,6 +157,13 @@ function seedBaselineData(rawDb) {
     insertConsent.run('cst-' + uid, uid, eventId);
   }
 
+  for (const [uid, role] of [['drg-1', 'DRAUGHTSMAN'], ['drg-2', 'DRAUGHTSMAN'], ['stu-1', 'STUDENT']]) {
+    rawDb.prepare(`
+      INSERT INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+      VALUES (?, ?, ?, 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement')
+    `).run('ent-' + uid, uid, role);
+  }
+
   // Commercial Project
   rawDb.exec(`
     INSERT INTO projects (id, client_id, draughtsman_id, project_name, project_address, drawing_name, drawing_type, project_area, status, correction_round, is_training_project)

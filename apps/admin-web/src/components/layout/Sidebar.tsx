@@ -10,7 +10,6 @@ import {
   GraduationCap,
   Users,
   Activity,
-  DollarSign,
   Settings,
   LogOut,
   ShieldCheck,
@@ -19,6 +18,7 @@ import {
   LifeBuoy,
   ClipboardCheck,
   Bot,
+  CreditCard,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { adminApi } from '@/lib/api';
@@ -65,15 +65,15 @@ const NAV_SECTIONS: NavSection[] = [
         icon: Activity,
       },
       {
-        name: 'Financials',
-        href: '/financials',
-        icon: DollarSign,
-      },
-      {
         name: 'Registrations',
         href: '/registrations',
         icon: ClipboardCheck,
         badgeKey: 'registrations',
+      },
+      {
+        name: 'Subscriptions & Payments',
+        href: '/subscriptions',
+        icon: CreditCard,
       },
     ],
   },

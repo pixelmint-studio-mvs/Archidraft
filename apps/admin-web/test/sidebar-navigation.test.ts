@@ -93,29 +93,32 @@ describe('Admin Web Sidebar Navigation & Role Count Contracts', () => {
       : path.resolve(process.cwd(), 'apps/admin-web/src/components/layout/Sidebar.tsx');
     const content = fs.readFileSync(sidebarPath, 'utf-8');
 
-    it('Overview category contains Dashboard, Activity, and Financials in exact order', () => {
+    it('Overview category contains Dashboard, Activity, Registrations, and Subscriptions & Payments without Financials', () => {
       const overviewMatch = content.match(/title:\s*'Overview'[\s\S]*?items:\s*\[([\s\S]*?)\]/);
       assert.ok(overviewMatch, 'Overview section must exist in Sidebar.tsx');
 
       const itemsBlock = overviewMatch[1];
       const dashboardIdx = itemsBlock.indexOf("name: 'Dashboard'");
       const activityIdx = itemsBlock.indexOf("name: 'Activity'");
-      const financialsIdx = itemsBlock.indexOf("name: 'Financials'");
+      const registrationsIdx = itemsBlock.indexOf("name: 'Registrations'");
+      const subscriptionsIdx = itemsBlock.indexOf("name: 'Subscriptions & Payments'");
 
       assert.ok(dashboardIdx !== -1, 'Dashboard must be in Overview');
       assert.ok(activityIdx !== -1, 'Activity must be in Overview');
       assert.strictEqual(itemsBlock.includes("name: 'Projects Catalogue'"), false, 'Projects Catalogue must not appear in Overview');
-      assert.ok(financialsIdx !== -1, 'Financials must be in Overview');
+      assert.strictEqual(itemsBlock.includes("name: 'Financials'"), false, 'Financials must be removed from Overview');
+      assert.ok(registrationsIdx !== -1, 'Registrations must be in Overview');
+      assert.ok(subscriptionsIdx !== -1, 'Subscriptions & Payments must be in Overview');
 
       assert.ok(dashboardIdx < activityIdx, 'Dashboard must appear before Activity');
-      assert.ok(activityIdx < financialsIdx, 'Financials must appear directly below Activity');
+      assert.ok(activityIdx < registrationsIdx, 'Registrations must appear below Activity');
+      assert.ok(registrationsIdx < subscriptionsIdx, 'Subscriptions & Payments must appear below Registrations');
     });
 
-    it('Financials menu item is titled "Financials" without "(Frozen)" and not duplicated in Settings', () => {
-      assert.match(content, /name:\s*'Financials',\s*href:\s*'\/financials',\s*icon:\s*DollarSign/);
+    it('Financials menu item is removed from Sidebar', () => {
+      assert.strictEqual(content.includes("href: '/financials'"), false, 'Financials route must not appear in sidebar');
       assert.strictEqual(content.includes("'Financials (Frozen)'"), false);
-      const occurrences = (content.match(/href:\s*'\/financials'/g) || []).length;
-      assert.strictEqual(occurrences, 1, 'Financials route must appear exactly once in sidebar');
+      assert.strictEqual(content.includes("name: 'Financials'"), false);
     });
 
     it('Engineers item exists in Quick Access and activates on /projects routes', () => {

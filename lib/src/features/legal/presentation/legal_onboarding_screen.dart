@@ -11,6 +11,8 @@ import '../../profile/providers/profile_providers.dart';
 import '../domain/legal_document.dart';
 import '../providers/legal_providers.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../payments/domain/subscription_models.dart';
+import '../../payments/providers/payment_providers.dart';
 import '../data/authoritative_policy_content.dart';
 import 'widgets/legal_markdown_viewer.dart';
 
@@ -266,6 +268,20 @@ class _LegalOnboardingScreenState extends ConsumerState<LegalOnboardingScreen> {
     final termsTitle = (termsDoc != null && termsDoc.title.isNotEmpty)
         ? termsDoc.title
         : kAuthoritativeTermsTitle;
+    final targetPreLoginRole =
+        (widget.preLoginRole ?? ref.watch(preLoginTermsProvider).role ?? '')
+            .toUpperCase();
+    final showPreLoginAccessChip =
+        isPreLogin && isPaidAccessRole(targetPreLoginRole);
+    final planCatalog =
+        showPreLoginAccessChip ? ref.watch(planCatalogProvider).value : null;
+    final preLoginPaidRequired = showPreLoginAccessChip
+        ? (planCatalog?.isPaymentRequiredForRole(targetPreLoginRole) ?? true)
+        : false;
+    final preLoginAmountInr = showPreLoginAccessChip
+        ? (planCatalog?.configuredAmountInrForRole(targetPreLoginRole) ??
+            kAnnualAccessPriceInr)
+        : 0;
 
     return Card(
       elevation: 2,
@@ -333,6 +349,31 @@ class _LegalOnboardingScreenState extends ConsumerState<LegalOnboardingScreen> {
                           color: AppColors.onSurfaceVariant,
                         ),
                       ),
+                      if (showPreLoginAccessChip) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: !preLoginPaidRequired
+                                ? Colors.green.withValues(alpha: 0.1)
+                                : AppColors.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${targetPreLoginRole == 'STUDENT' ? 'Student' : 'Draughtsman'} Portal: ${preLoginPaidRequired ? '${formatInrAmount(preLoginAmountInr)} / year (365 days)' : 'Free Access — Portal Payment OFF'}',
+                            style: AppTypography.labelMonoSm.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: !preLoginPaidRequired
+                                  ? Colors.green.shade700
+                                  : AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

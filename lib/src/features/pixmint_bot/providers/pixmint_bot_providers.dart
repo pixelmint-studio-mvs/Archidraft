@@ -12,12 +12,15 @@ import 'pixmint_chat_controller.dart';
 
 /// Helper mapping an authenticated ARCHI DRAFT user role to PIXMINT BOT role.
 BotUserRole mapProfileRoleToBotUserRole(String? rawRole) {
-  if (rawRole == null) return BotUserRole.engineer;
+  if (rawRole == null) return BotUserRole.guest;
   final upper = rawRole.toUpperCase();
   switch (upper) {
-    case 'CLIENT':
     case 'ENGINEER':
       return BotUserRole.engineer;
+    case 'CLIENT':
+      // SEC-01: CLIENT must NEVER inherit ENGINEER permissions.
+      // Unsupported roles fail closed to guest.
+      return BotUserRole.guest;
     case 'DRAUGHTSMAN':
       return BotUserRole.draughtsman;
     case 'STUDENT':
@@ -26,7 +29,7 @@ BotUserRole mapProfileRoleToBotUserRole(String? rawRole) {
     case 'STUDIO_ADMIN':
       return BotUserRole.admin;
     default:
-      return BotUserRole.engineer;
+      return BotUserRole.guest;
   }
 }
 
@@ -77,7 +80,7 @@ final pixmintRoleProvider = Provider<BotUserRole>((ref) {
   if (profile != null) {
     return mapProfileRoleToBotUserRole(profile.role);
   }
-  return BotUserRole.engineer;
+  return BotUserRole.guest;
 });
 
 /// Production provider for [PixmintBotRepository].

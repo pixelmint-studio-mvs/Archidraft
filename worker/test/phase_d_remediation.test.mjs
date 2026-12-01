@@ -149,6 +149,13 @@ function seedBaselineData(rawDb) {
     insertEvent.run('evt-' + uid, uid, 'idem-' + uid);
     insertConsent.run('cst-' + uid, uid, 'evt-' + uid);
   }
+
+  for (const [uid, role] of [['drg-1', 'DRAUGHTSMAN'], ['drg-2', 'DRAUGHTSMAN'], ['student-1', 'STUDENT']]) {
+    rawDb.prepare(`
+      INSERT INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+      VALUES (?, ?, ?, 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement')
+    `).run('ent-' + uid, uid, role);
+  }
 }
 
 async function testRequest(env, path, options = {}) {
@@ -270,6 +277,38 @@ test('PHASE D.1 Remediation: CORS Allowlist Suite', async (t) => {
 
     assert.equal(res.status, 204);
     assert.equal(res.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173');
+  });
+
+  await t.test('Allows archidraft-app.pages.dev preview subdomains only in non-production environments', async () => {
+    const { env: stagingEnv } = createIsolatedTestDb({ ENVIRONMENT: 'staging' });
+    const previewRes = await app.request('/api/health', {
+      method: 'OPTIONS',
+      headers: {
+        'Origin': 'https://completed-intergration.archidraft-app.pages.dev',
+        'Access-Control-Request-Method': 'GET',
+      }
+    }, stagingEnv);
+    assert.equal(previewRes.status, 204);
+    assert.equal(previewRes.headers.get('Access-Control-Allow-Origin'), 'https://completed-intergration.archidraft-app.pages.dev');
+
+    const spoofRes = await app.request('/api/health', {
+      method: 'OPTIONS',
+      headers: {
+        'Origin': 'https://evil-archidraft-app.pages.dev',
+        'Access-Control-Request-Method': 'GET',
+      }
+    }, stagingEnv);
+    assert.equal(spoofRes.headers.get('Access-Control-Allow-Origin'), null);
+
+    const { env: prodEnv } = createIsolatedTestDb({ ENVIRONMENT: 'production' });
+    const prodPreviewRes = await app.request('/api/health', {
+      method: 'OPTIONS',
+      headers: {
+        'Origin': 'https://completed-intergration.archidraft-app.pages.dev',
+        'Access-Control-Request-Method': 'GET',
+      }
+    }, prodEnv);
+    assert.equal(prodPreviewRes.headers.get('Access-Control-Allow-Origin'), null);
   });
 });
 

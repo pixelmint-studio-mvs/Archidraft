@@ -46,8 +46,11 @@ enum BotUserRole {
     if (role == null) return BotUserRole.guest;
     switch (role.trim().toUpperCase()) {
       case 'ENGINEER':
-      case 'CLIENT':
         return BotUserRole.engineer;
+      case 'CLIENT':
+        // SEC-01: CLIENT must NEVER inherit ENGINEER permissions.
+        // Unsupported roles fail closed to guest.
+        return BotUserRole.guest;
       case 'DRAUGHTSMAN':
         return BotUserRole.draughtsman;
       case 'STUDENT':

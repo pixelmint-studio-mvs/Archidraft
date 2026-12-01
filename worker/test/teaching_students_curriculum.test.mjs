@@ -124,6 +124,11 @@ test('Teaching Students Curriculum & Progress — Full End-to-End Suite', async 
     VALUES
       ('cst-a', 'student-a', 'TERMS', 'DEFAULT', 'ACCEPTED', '1.0.0', 'evt-terms-a', CURRENT_TIMESTAMP),
       ('cst-b', 'student-b', 'TERMS', 'DEFAULT', 'ACCEPTED', '1.0.0', 'evt-terms-b', CURRENT_TIMESTAMP);
+
+    INSERT INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+    VALUES
+      ('ent-a', 'student-a', 'STUDENT', 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement'),
+      ('ent-b', 'student-b', 'STUDENT', 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement');
   `);
 
   let createdModuleId = '';
@@ -544,6 +549,8 @@ test('Teaching Students Curriculum & Progress — Full End-to-End Suite', async 
         ('student-unassigned', 'unassigned@college.edu', 'Student Unassigned', 'STUDENT', 'ACTIVE');
       INSERT INTO legal_consent_events (id, user_id, document_id, document_type, document_version, action_type, consent_purpose, idempotency_key, ip_hash, source)
       VALUES ('evt-terms-u', 'student-unassigned', 'doc-terms-ts', 'TERMS_AND_CONDITIONS', '1.0.0', 'ACCEPT', 'DEFAULT', 'idem-u', 'hash', 'WEB');
+      INSERT INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+      VALUES ('ent-u', 'student-unassigned', 'STUDENT', 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement');
     `);
     const dtRes = await app.request('/api/admin/students/student-unassigned/progress-detail', {
       headers: { 'Authorization': 'Bearer mock-token:admin-1' },
@@ -586,6 +593,8 @@ test('Teaching Students Curriculum & Progress — Full End-to-End Suite', async 
         ('student-c', 'student.c@college.edu', 'Student Charlie', 'STUDENT', 'ACTIVE');
       INSERT INTO legal_consent_events (id, user_id, document_id, document_type, document_version, action_type, consent_purpose, idempotency_key, ip_hash, source)
       VALUES ('evt-terms-c', 'student-c', 'doc-terms-ts', 'TERMS_AND_CONDITIONS', '1.0.0', 'ACCEPT', 'DEFAULT', 'idem-c', 'hash', 'WEB');
+      INSERT INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+      VALUES ('ent-c', 'student-c', 'STUDENT', 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement');
     `);
 
     // Create module with 2 lessons
@@ -737,6 +746,8 @@ test('Teaching Students Curriculum & Progress — Full End-to-End Suite', async 
         ('student-d', 'student.d@college.edu', 'Student Dave', 'STUDENT', 'ACTIVE');
       INSERT INTO legal_consent_events (id, user_id, document_id, document_type, document_version, action_type, consent_purpose, idempotency_key, ip_hash, source)
       VALUES ('evt-terms-d', 'student-d', 'doc-terms-ts', 'TERMS_AND_CONDITIONS', '1.0.0', 'ACCEPT', 'DEFAULT', 'idem-d', 'hash', 'WEB');
+      INSERT INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+      VALUES ('ent-d', 'student-d', 'STUDENT', 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement');
     `);
 
     const modules = rawDb.prepare("SELECT id FROM training_modules WHERE title = 'Charlie Architecture Basics'").all();

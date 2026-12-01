@@ -321,18 +321,21 @@ flutter pub get
 ### Automated Test Verification Commands
 
 ```powershell
-# 1. Run complete Worker test harness (38 suites, 411+ tests)
-Set-Location -Path "D:\PROJECT\Archidraft-integration-workspace\worker"
+# 1. Run complete Worker test harness (494+ tests across 22 suites)
+Set-Location "worker"
 npm test
 npm run typecheck
+npm run preflight:prod
+npm run preflight:staging
 
-# 2. Run complete Admin Web test harness (43 suites, 312+ tests)
-Set-Location -Path "D:\PROJECT\Archidraft-integration-workspace\apps\admin-web"
+# 2. Run complete Admin Web test harness (399 tests across 106 suites)
+Set-Location "apps\admin-web"
+npx tsc --noEmit
 npm test
 
-# 3. Run Flutter static analysis
-Set-Location -Path "D:\PROJECT\Archidraft-integration-workspace"
-& "C:\flutter\flutter\bin\flutter.bat" analyze
+# 3. Run Flutter static analysis & test suites
+flutter analyze --no-fatal-infos
+flutter test
 ```
 
 ---
@@ -379,12 +382,16 @@ Set-Location -Path "D:\PROJECT\Archidraft-integration-workspace"
 - **Components:** `apps/admin-web/src/components/layout/Sidebar.tsx`, `apps/admin-web/src/app/registrations/page.tsx`.
 - **Implementation:** Streamlined portal terminology: renamed "Activity Feed" to "Activity", "Allow Registrations" to "Registrations", and page heading to "Approve Registration" with solid high-contrast black heading typography.
 
+### J. Razorpay Subscription Payments, Live Worker Cutover & Native Android Direct Checkout
+- **Migrations & Modules:** `0029_subscription_payments.sql`, `0030_configurable_portal_amounts.sql`, `worker/src/payments/`, `lib/src/features/payments/`, `apps/admin-web/src/app/subscriptions/page.tsx`.
+- **Implementation:** Added server-authoritative ₹1,000 (configurable ₹1–₹1,00,000 + portal ON/OFF toggles) annual membership access for `STUDENT` and `DRAUGHTSMAN` (`ENGINEER` and `STUDIO_ADMIN` remain free), raw-HMAC Razorpay webhook handling (`payment.captured`, `order.paid`, `payment.failed`, `refund.processed`, `payment.dispute.created`), native Android checkout via `razorpay_flutter` for `DISTRIBUTION_CHANNEL=direct`, and role-selection card cleanup removing pricing badges from `role_selection_screen.dart`.
+- **Operational Docs:** See [`ARCHI_DRAFT_PAYMENT_SYSTEM_IMPLEMENTATION_REPORT.md`](ARCHI_DRAFT_PAYMENT_SYSTEM_IMPLEMENTATION_REPORT.md), [`ARCHI_DRAFT_RAZORPAY_SETUP_GUIDE.md`](ARCHI_DRAFT_RAZORPAY_SETUP_GUIDE.md), and [`docs/09_operations/RAZORPAY_LIVE_MIGRATION_AND_READINESS_REPORT.md`](docs/09_operations/RAZORPAY_LIVE_MIGRATION_AND_READINESS_REPORT.md).
+
 ---
 
 ## 12. Commit Readiness & Delivery Governance
 
-### Governance Policy (Strict Owner Approval Gate)
-- **Active Delivery Branch:** `COMPLETED-INTERGRATION` (HEAD: `f21fb29`).
-- **Working Tree State:** All documentation updates, automated test additions, and source fixes are preserved locally in the working tree.
-- **Zero Automated Commits:** In accordance with user governance instructions, **no files have been staged or committed automatically**.
-- **Ready for Review:** The repository is accurately documented, internally consistent, validated, and ready for manual review and staging.
+### Verification & Release Notes
+- **Active Delivery Branch:** `COMPLETED-INTERGRATION`
+- **Production vs. Staging Isolation:** Production Worker (`archi-draft-worker`, Live Mode) and staging Worker (`archi-draft-worker-staging`, Test Mode) remain strictly isolated via `worker/wrangler.toml`, preflight guards, and Cloudflare Worker Secrets.
+- **Launch Blockers Tracked Openly:** Android release keystore signing, `STUDIO_ADMIN` production seeding, published production `TERMS_AND_CONDITIONS` / `PRIVACY_POLICY` docs, controlled live payment/refund verification, and Google Play Billing integration prior to Play Store upload are tracked in [`docs/09_operations/RAZORPAY_LIVE_MIGRATION_AND_READINESS_REPORT.md`](docs/09_operations/RAZORPAY_LIVE_MIGRATION_AND_READINESS_REPORT.md).

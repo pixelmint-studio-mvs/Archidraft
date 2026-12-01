@@ -148,6 +148,20 @@ function seedTestData(rawDb) {
     insertConsent.run('cst-' + uid, uid, eventId);
   }
 
+  for (const [uid, role] of [
+    ['draughtsman-1', 'DRAUGHTSMAN'],
+    ['draughtsman-2', 'DRAUGHTSMAN'],
+    ['draughtsman-rejected', 'DRAUGHTSMAN'],
+    ['draughtsman-replaced', 'DRAUGHTSMAN'],
+    ['student-1', 'STUDENT'],
+    ['student-2', 'STUDENT'],
+  ]) {
+    rawDb.prepare(`
+      INSERT INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+      VALUES (?, ?, ?, 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement')
+    `).run('ent-' + uid, uid, role);
+  }
+
   // Seed Training Modules & Lessons
   rawDb.prepare("INSERT INTO training_modules (id, category, type, level, title, description) VALUES (?, ?, ?, ?, ?, ?)").run(
     'mod-arch-1', 'Architectural', 'Module', 'Beginner', 'Residential Planning', 'Basics'
@@ -288,6 +302,14 @@ test('2. Role Provisioning Security (POST /api/users & PATCH /api/users/me)', as
   });
 
   await t.test('Allows legitimate DRAUGHTSMAN self-registration (200)', async () => {
+    rawDb.exec(`
+      INSERT INTO registration_intents (id, auth_uid, role, contact_identifier_hash, contact_masked, token_hash, payment_order_id, payment_status, status, expires_at)
+      VALUES ('intent-new-drg', 'new-draughtsman-user', 'DRAUGHTSMAN', 'hash-drg', 'ne***@test.com', 'tok-drg', 'ord-new-drg', 'CAPTURED', 'PAID', datetime('now', '+1 day'));
+      INSERT INTO payment_orders (id, internal_receipt, auth_uid, registration_intent_id, purpose, role, provider, provider_order_id, amount_paise, currency, status)
+      VALUES ('ord-new-drg', 'rcpt-new-drg', 'new-draughtsman-user', 'intent-new-drg', 'REGISTRATION', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_new_drg', 100000, 'INR', 'CAPTURED');
+      INSERT INTO payment_transactions (id, payment_order_id, auth_uid, role, provider, provider_order_id, provider_payment_id, amount_paise, currency, payment_status, captured_at, signature_verified, provider_verified)
+      VALUES ('tx-new-drg', 'ord-new-drg', 'new-draughtsman-user', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_new_drg', 'pay_rzp_new_drg', 100000, 'INR', 'CAPTURED', CURRENT_TIMESTAMP, 1, 1);
+    `);
     const res = await testRequest(env, '/api/users', {
       method: 'POST',
       token: 'new-draughtsman-user',
@@ -392,6 +414,14 @@ test('2. Role Provisioning Security (POST /api/users & PATCH /api/users/me)', as
   });
 
   await t.test('PERMITS registration with unique email for new role (200 OK)', async () => {
+    rawDb.exec(`
+      INSERT INTO registration_intents (id, auth_uid, role, contact_identifier_hash, contact_masked, token_hash, payment_order_id, payment_status, status, expires_at)
+      VALUES ('intent-uniq-drg', 'unique-drg-user', 'DRAUGHTSMAN', 'hash-uniq', 'un***@test.com', 'tok-uniq', 'ord-uniq-drg', 'CAPTURED', 'PAID', datetime('now', '+1 day'));
+      INSERT INTO payment_orders (id, internal_receipt, auth_uid, registration_intent_id, purpose, role, provider, provider_order_id, amount_paise, currency, status)
+      VALUES ('ord-uniq-drg', 'rcpt-uniq-drg', 'unique-drg-user', 'intent-uniq-drg', 'REGISTRATION', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_uniq_drg', 100000, 'INR', 'CAPTURED');
+      INSERT INTO payment_transactions (id, payment_order_id, auth_uid, role, provider, provider_order_id, provider_payment_id, amount_paise, currency, payment_status, captured_at, signature_verified, provider_verified)
+      VALUES ('tx-uniq-drg', 'ord-uniq-drg', 'unique-drg-user', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_uniq_drg', 'pay_rzp_uniq_drg', 100000, 'INR', 'CAPTURED', CURRENT_TIMESTAMP, 1, 1);
+    `);
     const res = await testRequest(env, '/api/users', {
       method: 'POST',
       token: 'unique-drg-user',

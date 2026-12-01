@@ -55,6 +55,8 @@ class AuthController extends Notifier<AsyncValue<void>> {
     List<int>? proofBytes,
     String? proofFileName,
     String? proofDocumentType,
+    String? registrationIntentId,
+    String? registrationIntentToken,
   }) async {
     state = const AsyncLoading();
     try {
@@ -67,6 +69,8 @@ class AuthController extends Notifier<AsyncValue<void>> {
         proofBytes: proofBytes,
         proofFileName: proofFileName,
         proofDocumentType: proofDocumentType,
+        registrationIntentId: registrationIntentId,
+        registrationIntentToken: registrationIntentToken,
       );
       ref.invalidate(userProfileProvider);
       ref.invalidate(registrationStatusProvider);

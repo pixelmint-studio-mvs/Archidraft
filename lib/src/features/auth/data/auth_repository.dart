@@ -14,6 +14,28 @@ class AuthRepository {
 
   User? get currentUser => _auth.currentUser;
 
+  /// Ensures a Firebase Auth session exists for registration/payment setup
+  /// without yet writing unverified paid roles to D1.
+  Future<UserCredential> ensureFirebaseAccountForRegistration({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      return await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+    } on FirebaseAuthException catch (authErr) {
+      if (authErr.code == 'email-already-in-use') {
+        return await _auth.signInWithEmailAndPassword(
+          email: email.trim(),
+          password: password,
+        );
+      }
+      rethrow;
+    }
+  }
+
   Future<UserCredential> registerWithEmailAndPassword({
     required String email,
     required String password,
@@ -23,6 +45,8 @@ class AuthRepository {
     List<int>? proofBytes,
     String? proofFileName,
     String? proofDocumentType,
+    String? registrationIntentId,
+    String? registrationIntentToken,
   }) async {
     if (role != 'ENGINEER' && role != 'DRAUGHTSMAN' && role != 'STUDENT') {
       throw FirebaseAuthException(
@@ -31,28 +55,10 @@ class AuthRepository {
       );
     }
 
-    UserCredential credential;
-    try {
-      credential = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-    } on FirebaseAuthException catch (authErr) {
-      if (authErr.code == 'email-already-in-use') {
-        // Safe recovery for existing Firebase accounts created by broken prior attempts:
-        // Sign in with the provided credentials and complete registration persistence.
-        try {
-          credential = await _auth.signInWithEmailAndPassword(
-            email: email.trim(),
-            password: password,
-          );
-        } catch (_) {
-          rethrow;
-        }
-      } else {
-        rethrow;
-      }
-    }
+    final credential = await ensureFirebaseAccountForRegistration(
+      email: email,
+      password: password,
+    );
 
     final user = credential.user;
     if (user == null) {
@@ -104,6 +110,8 @@ class AuthRepository {
           'proof_content_type': proofResponse['content_type'] ?? contentType,
           'proof_object_key': proofResponse['object_key'],
           'proof_document_type': docType,
+          'registration_intent_id': ?registrationIntentId,
+          'registration_intent_token': ?registrationIntentToken,
         });
       } else {
         // Fallback for tests or legacy callers without proof
@@ -112,6 +120,8 @@ class AuthRepository {
           'name': name.trim(),
           'mobile': mobile.trim(),
           'role': role,
+          'registration_intent_id': ?registrationIntentId,
+          'registration_intent_token': ?registrationIntentToken,
         });
       }
     } catch (e) {

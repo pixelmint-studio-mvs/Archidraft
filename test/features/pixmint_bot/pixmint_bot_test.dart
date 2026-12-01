@@ -19,7 +19,8 @@ void main() {
   group('BotUserRole & Suggestions', () {
     test('Role string normalization and mapping', () {
       expect(BotUserRole.fromString('ENGINEER'), equals(BotUserRole.engineer));
-      expect(BotUserRole.fromString('CLIENT'), equals(BotUserRole.engineer));
+      // SEC-01: CLIENT must NEVER inherit ENGINEER permissions.
+      expect(BotUserRole.fromString('CLIENT'), equals(BotUserRole.guest));
       expect(BotUserRole.fromString('DRAUGHTSMAN'), equals(BotUserRole.draughtsman));
       expect(BotUserRole.fromString('STUDENT'), equals(BotUserRole.student));
       expect(BotUserRole.fromString('ADMIN'), equals(BotUserRole.admin));

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,8 @@ import '../../../core/utils/auth_error_mapper.dart';
 import '../../../core/utils/validators.dart';
 import '../../../shared/widgets/glass_card.dart';
 import '../../legal/providers/legal_providers.dart';
+import '../../payments/domain/subscription_models.dart';
+import '../../payments/providers/payment_providers.dart';
 import '../providers/auth_providers.dart';
 import 'widgets/auth_form_field.dart';
 
@@ -35,6 +38,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String? _proofFileName;
   int _proofFileSize = 0;
   String? _proofError;
+  RegistrationIntentInfo? _recoveredPaidIntent;
+
+  bool _resolveRequiresAnnualPayment([PlanCatalogInfo? catalog]) {
+    if (!isPaidAccessRole(_selectedRole)) return false;
+    final activeCatalog = catalog ?? ref.read(planCatalogProvider).value;
+    if (activeCatalog == null) return true;
+    return activeCatalog.isPaymentRequiredForRole(_selectedRole);
+  }
 
   @override
   void initState() {
@@ -42,6 +53,38 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final fallbackRole = ref.read(preLoginTermsProvider).role;
     _selectedRole = (widget.role ?? fallbackRole)?.toUpperCase() ?? 'ENGINEER';
     if (_selectedRole == 'CLIENT') _selectedRole = 'ENGINEER';
+
+    if (isPaidAccessRole(_selectedRole)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _checkForInterruptedPaidSession();
+      });
+    }
+  }
+
+  Future<void> _checkForInterruptedPaidSession() async {
+    try {
+      if (Firebase.apps.isEmpty) return;
+      final auth = ref.read(firebaseAuthProvider);
+      final user = auth.currentUser;
+      if (user == null) return;
+      if (_emailController.text.trim().isEmpty && (user.email ?? '').isNotEmpty) {
+        _emailController.text = user.email!;
+      }
+      final active = await ref
+          .read(paymentRepositoryProvider)
+          .fetchActiveRegistrationIntent();
+      if (mounted && active != null && active.isPaid) {
+        setState(() {
+          _recoveredPaidIntent = active;
+          if (active.role == 'STUDENT' || active.role == 'DRAUGHTSMAN') {
+            _selectedRole = active.role;
+          }
+        });
+      }
+    } catch (_) {
+      // Safe no-op in unauthenticated or widget test contexts
+    }
   }
 
   String get _roleTitle {
@@ -164,6 +207,63 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
+    bool requiresAnnualPayment = _resolveRequiresAnnualPayment();
+    if (isPaidAccessRole(_selectedRole)) {
+      try {
+        final latestCatalog =
+            await ref.read(paymentRepositoryProvider).fetchPlanCatalog();
+        requiresAnnualPayment =
+            latestCatalog.isPaymentRequiredForRole(_selectedRole);
+        if (mounted) {
+          ref.invalidate(planCatalogProvider);
+        }
+      } catch (_) {
+        // Retain last resolved requirement if catalog refresh fails transiently
+      }
+    }
+
+    RegistrationIntentInfo? activeIntent = _recoveredPaidIntent;
+    if (requiresAnnualPayment && activeIntent == null) {
+      try {
+        await ref
+            .read(authRepositoryProvider)
+            .ensureFirebaseAccountForRegistration(
+              email: _emailController.text,
+              password: _passwordController.text,
+            );
+      } catch (authErr) {
+        if (!mounted) return;
+        final msg = authErr is FirebaseAuthException
+            ? AuthErrorMapper.mapException(authErr)
+            : authErr.toString().replaceAll('Exception: ', '');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), backgroundColor: AppColors.error),
+        );
+        return;
+      }
+
+      activeIntent = await ref
+          .read(paymentFlowControllerProvider.notifier)
+          .ensurePaidRegistrationIntent(
+            role: _selectedRole,
+            email: _emailController.text,
+            name: _nameController.text,
+            mobile: _mobileController.text,
+          );
+
+      if (!mounted) return;
+      if (activeIntent == null) {
+        final payErr = ref.read(paymentFlowControllerProvider).errorMessage;
+        if (payErr != null && payErr.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(payErr), backgroundColor: AppColors.error),
+          );
+        }
+        return;
+      }
+      setState(() => _recoveredPaidIntent = activeIntent);
+    }
+
     final controller = ref.read(authControllerProvider.notifier);
     final success = await controller.register(
       email: _emailController.text,
@@ -174,6 +274,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       proofBytes: _proofBytes,
       proofFileName: _proofFileName,
       proofDocumentType: _proofDocType,
+      registrationIntentId: activeIntent?.id,
+      registrationIntentToken: activeIntent?.intentToken,
     );
 
     if (!mounted) return;
@@ -204,7 +306,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
-    final isLoading = authState.isLoading;
+    final paymentState = ref.watch(paymentFlowControllerProvider);
+    final catalog = ref.watch(planCatalogProvider).value;
+    final requiresAnnualPayment = _resolveRequiresAnnualPayment(catalog);
+    final portalPaymentOff =
+        isPaidAccessRole(_selectedRole) && !requiresAnnualPayment;
+    final configuredAmtInr =
+        catalog?.configuredAmountInrForRole(_selectedRole) ??
+            kAnnualAccessPriceInr;
+    final feeLabel = formatInrAmount(configuredAmtInr);
+    final isLoading = authState.isLoading || paymentState.isBusy;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -508,7 +619,129 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           onFieldSubmitted: (_) => _handleRegister(),
                           enabled: !isLoading,
                         ),
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 24),
+
+                        if (portalPaymentOff) ...[
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: Colors.green.withValues(alpha: 0.08),
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusMd),
+                              border: Border.all(
+                                color: Colors.green.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.verified_outlined,
+                                  size: 18,
+                                  color: Colors.green.shade700,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${_selectedRole == 'STUDENT' ? 'STUDENT' : 'DRAUGHTSMAN'} PORTAL PAYMENT OFF — Registration is currently free with no $feeLabel annual fee required.',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: Colors.green.shade800,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                        ] else if (requiresAnnualPayment) ...[
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: (_recoveredPaidIntent != null
+                                      ? Colors.green
+                                      : AppColors.primary)
+                                  .withValues(alpha: 0.06),
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusMd),
+                              border: Border.all(
+                                color: (_recoveredPaidIntent != null
+                                        ? Colors.green
+                                        : AppColors.primary)
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      _recoveredPaidIntent != null
+                                          ? Icons.verified_user
+                                          : Icons.workspace_premium_outlined,
+                                      size: 18,
+                                      color: _recoveredPaidIntent != null
+                                          ? Colors.green
+                                          : AppColors.primary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _recoveredPaidIntent != null
+                                            ? 'PAID ACCESS VERIFIED (${formatInrAmount(_recoveredPaidIntent?.amountInr ?? configuredAmtInr)} / 365 DAYS)'
+                                            : '${_selectedRole == 'STUDENT' ? 'STUDENT' : 'DRAUGHTSMAN'} ANNUAL ACCESS — $feeLabel / YEAR',
+                                        style:
+                                            theme.textTheme.labelSmall?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: _recoveredPaidIntent != null
+                                              ? Colors.green.shade700
+                                              : AppColors.primary,
+                                          letterSpacing: 0.4,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _recoveredPaidIntent != null
+                                      ? 'Your ${formatInrAmount(_recoveredPaidIntent?.amountInr ?? configuredAmtInr)} annual membership payment is captured and verified. Complete registration below without paying again.'
+                                      : 'Access costs $feeLabel INR for 365 days (manual annual renewal, no auto-debit). Verified payment is required before registration completes.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.onSurfaceVariant,
+                                  ),
+                                ),
+                                if (paymentState.stageMessage != null) ...[
+                                  const SizedBox(height: 8),
+                                  LinearProgressIndicator(
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    paymentState.stageMessage!,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                                if (paymentState.errorMessage != null) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    paymentState.errorMessage!,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.error,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                        ],
 
                         FilledButton(
                           onPressed: isLoading ? null : _handleRegister,
@@ -525,7 +758,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Text('CREATE ACCOUNT'),
+                              : Text(
+                                  !requiresAnnualPayment
+                                      ? 'CREATE ACCOUNT'
+                                      : (_recoveredPaidIntent != null
+                                          ? 'COMPLETE REGISTRATION'
+                                          : 'PAY $feeLabel & CREATE ACCOUNT'),
+                                ),
                         ),
                         const SizedBox(height: 24),
 

@@ -47,6 +47,7 @@ import '../../features/verification/presentation/certificate_verification_screen
 import '../../features/legal/presentation/legal_center_screen.dart';
 import '../../features/legal/presentation/legal_onboarding_screen.dart';
 import '../../features/legal/providers/legal_providers.dart';
+import '../../features/payments/presentation/annual_membership_screen.dart';
 
 /// Provides the GoRouter configuration with authentication-aware redirects.
 ///
@@ -193,7 +194,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
 
-      // 4. User is fully compliant; redirect out of /legal/onboarding to their role dashboard
+      // 4. User is fully legal-compliant; enforce annual subscription for paid roles
+      if (role != UserRole.admin && (profile.subscription?.isBlocking ?? false)) {
+        if (currentPath != '/subscription' && currentPath != '/legal/center') {
+          return '/subscription';
+        }
+        return null;
+      }
+
+      // Redirect out of /legal/onboarding to their role dashboard
       if (currentPath == '/legal/onboarding') {
         if (role == UserRole.engineer || role == UserRole.client) return '/engineer/projects';
         if (role == UserRole.draughtsman) {
@@ -551,6 +560,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/legal/center',
         builder: (context, state) => const LegalCenterScreen(),
+      ),
+      GoRoute(
+        path: '/subscription',
+        builder: (context, state) => const AnnualMembershipScreen(),
       ),
       GoRoute(
         path: '/provision-profile',

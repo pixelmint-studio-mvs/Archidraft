@@ -578,46 +578,6 @@ const SECTIONS: GuideSection[] = [
         tag: 'Export'
       }
     ]
-  },
-  {
-    id: 'financials',
-    num: '13',
-    title: 'Financials, Invoicing & Payouts',
-    route: '/financials',
-    badge: 'Commercial Governance',
-    image: '/guide/14-admin-financials-frozen.png',
-    summary: 'Commercial governance module tracking project contract values, client invoice states, and drafter disbursements.',
-    wordings: [
-      'The Financials module links drawing deliverables directly to client billing and contractor compensation.',
-      'The Project Invoicing table displays whether an engagement is Pending Deposit, Invoiced, Paid, or Milestone Locked.',
-      'Administrators can generate PDF commercial invoices and reconcile drafter payroll disbursements based on approved sheet counts.'
-    ],
-    buttons: [
-      {
-        name: 'Revenue Metric Cards',
-        action: 'Displays total invoiced value, collected revenue, and outstanding receivables.',
-        result: 'Visualizes studio cashflow',
-        tag: 'KPI'
-      },
-      {
-        name: 'Project Invoicing Table',
-        action: 'Tracks billing status per project: Pending Deposit, Invoiced, Paid, or Locked.',
-        result: 'Coordinates CAD file release',
-        tag: 'Ledger'
-      },
-      {
-        name: 'Drafter Payout Ledger',
-        action: 'Calculates contractor payouts based on approved sheet counts and square footage tier.',
-        result: 'Automates payroll calculations',
-        tag: 'Payroll'
-      },
-      {
-        name: 'Generate Invoice Button',
-        action: 'Generates PDF invoice detailing project milestones, drawing sheets, and bank wire info.',
-        result: 'Produces commercial invoice',
-        tag: 'Billing'
-      }
-    ]
   }
 ];
 

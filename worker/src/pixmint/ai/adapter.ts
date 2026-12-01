@@ -12,9 +12,11 @@
 import type {
   AiGenerationRequest,
   AiGenerationResult,
+  BotUserRole,
   ChatSource,
   PixmintBindings,
 } from '../types';
+import { executeReasoningPipeline } from '../pipeline';
 
 export interface AiProviderAdapter {
   readonly providerName: string;
@@ -460,95 +462,17 @@ export class LocalGroundedEngineAdapter implements AiProviderAdapter {
       };
     }
 
-    // General architectural concepts check
-    const isGeneralConcept =
-      (query.includes('difference') && query.includes('dwg') && query.includes('dxf')) ||
-      query.includes('what is bim') ||
-      query.includes('what is a redline') ||
-      query.includes('what are layers in cad');
-
-    let content = '';
-    const sources: ChatSource[] = [];
-
-    if (isGeneralConcept) {
-      if (query.includes('dwg') && query.includes('dxf')) {
-        content = [
-          `### Comparison: DWG vs. DXF Formats`,
-          ``,
-          `| Feature | DWG (.dwg) | DXF (.dxf) |`,
-          `|---|---|---|`,
-          `| **Full Name** | AutoCAD Drawing Database | Drawing Exchange Format |`,
-          `| **File Type** | Binary (Compact, proprietary) | ASCII / Text-based (Open standard) |`,
-          `| **Best Used For** | Primary native drafting, block libraries, complex xrefs | Interoperability between different CAD/BIM tools |`,
-          `| **File Size** | Significantly smaller file footprint | Larger file size due to plain-text structure |`,
-          ``,
-          `**In Archi Draft:**`,
-          `Both DWG (Release 2013-2024) and ASCII DXF files are fully supported up to **50MB** per sheet. DWG is recommended for production drawing uploads to minimize upload times and retain native layer metadata.`,
-        ].join('\n');
-
-        sources.push({
-          title: 'General Frequently Asked Questions',
-          path: 'ARCHI-DRAFT-KNOWLEDGE-BASE/knowledge/general/faq.md',
-          section: 'Supported Formats & Storage',
-          category: 'general',
-        });
-      } else {
-        content =
-          `**General Architectural Knowledge:**\n` +
-          `Building Information Modeling (BIM) and Computer-Aided Design (CAD) establish standardized geometric and metadata structures for construction documentation. ` +
-          `In Archi Draft, all drawings are indexed with layer disciplines (Architectural, Structural, MEP) to facilitate coordination and clash detection.`;
-      }
-    } else if (request.retrievedChunks.length > 0) {
-      // Synthesize retrieved chunks into structured response
-      const topChunk = request.retrievedChunks[0];
-      const lowerQuery = query.toLowerCase();
-
-      if (
-        request.history &&
-        request.history.length > 0 &&
-        (lowerQuery.includes('step 2') || lowerQuery.includes('step two') || lowerQuery.includes('second step'))
-      ) {
-        content =
-          `### Detailed Step 2 Walkthrough (${topChunk.title}):\n\n` +
-          `Following up on our workflow discussion:\n` +
-          `In Step 2, inspect all layer disciplines, verify CAD drawing attributes, and examine title block coordinates. ` +
-          `Use the redline annotation tools to pin revision callouts directly onto the sheet before saving your markup.\n\n` +
-          `**Reference:** ${topChunk.title} (${topChunk.sectionTitle})`;
-      } else if (
-        request.history &&
-        request.history.length > 0 &&
-        (lowerQuery.includes('summary') || lowerQuery.includes('checklist') || lowerQuery.includes('brief'))
-      ) {
-        content =
-          `### Summary Checklist (${topChunk.title}):\n\n` +
-          `Here is the key checklist summarized from our conversation:\n` +
-          `• Step 1: Open and verify sheet contents.\n` +
-          `• Step 2: Validate layer standards and drawing compliance.\n` +
-          `• Step 3: Record markup and coordinate revisions.\n\n` +
-          `**Reference:** ${topChunk.title} (${topChunk.sectionTitle})`;
-      } else {
-        content = topChunk.content;
-      }
-
-      for (const chunk of request.retrievedChunks) {
-        sources.push({
-          title: chunk.title,
-          path: chunk.path,
-          section: chunk.sectionTitle,
-          category: chunk.category,
-        });
-      }
-    } else {
-      // Honest unverified response
-      content =
-        `I don't have verified documentation about that in Archi Draft. I specialize in Archi Draft project workflows, CAD drawing formats, role responsibilities, reviews, and student training.\n\n` +
-        `If you have a question about projects, drawings, or account permissions, feel free to ask! You can also contact our support team at pixelmintstudiomvs@gmail.com.`;
-    }
+    // Execute full Advanced Conversational AI Reasoning & Intelligence Pipeline
+    const pipelineResult = executeReasoningPipeline(
+      request.query,
+      request.role as BotUserRole,
+      request.history
+    );
 
     const latencyMs = Date.now() - startTime;
     return {
-      content,
-      sources,
+      content: pipelineResult.generation.content,
+      sources: pipelineResult.validatedSources,
       modelName: this.modelName,
       latencyMs,
       providerStatus: 'ok',

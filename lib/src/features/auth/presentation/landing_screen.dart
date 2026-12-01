@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -7,20 +8,22 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/blueprint_background.dart';
 import '../../../shared/widgets/draughtsman_brand_signature.dart';
 import '../../../shared/widgets/hexagonal_monogram_3d_viewer.dart';
+import '../../payments/domain/subscription_models.dart';
+import '../../payments/providers/payment_providers.dart';
 
 /// Landing / Welcome screen.
 ///
 /// Faithfully reproduces:
 /// - REFERENCE DESIGN/stitch_draughtsman_studio_os/stitch_draughtsman_studio_os/landing_experience/code.html
 /// - REFERENCE DESIGN/stitch_draughtsman_studio_os/stitch_draughtsman_studio_os/landing_experience_linked/code.html
-class LandingScreen extends StatefulWidget {
+class LandingScreen extends ConsumerStatefulWidget {
   const LandingScreen({super.key});
 
   @override
-  State<LandingScreen> createState() => _LandingScreenState();
+  ConsumerState<LandingScreen> createState() => _LandingScreenState();
 }
 
-class _LandingScreenState extends State<LandingScreen>
+class _LandingScreenState extends ConsumerState<LandingScreen>
     with TickerProviderStateMixin {
   late final AnimationController _fadeController;
   late final Animation<double> _fadeAnimation;
@@ -54,6 +57,7 @@ class _LandingScreenState extends State<LandingScreen>
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 768;
+    final catalog = ref.watch(planCatalogProvider).value;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -137,6 +141,11 @@ class _LandingScreenState extends State<LandingScreen>
 
                             // ── Live Stats Bento Grid ──
                             const _StatsBentoGrid(),
+
+                            const SizedBox(height: 16),
+
+                            // ── Live Portal Access & Membership Status ──
+                            _PortalAccessSummaryCard(catalog: catalog),
 
                             const SizedBox(height: 48),
 
@@ -525,4 +534,121 @@ class _ConstructionLinesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _PortalAccessSummaryCard extends StatelessWidget {
+  final PlanCatalogInfo? catalog;
+
+  const _PortalAccessSummaryCard({required this.catalog});
+
+  @override
+  Widget build(BuildContext context) {
+    final studentPaid = catalog?.isPaymentRequiredForRole('STUDENT') ?? true;
+    final draughtsmanPaid =
+        catalog?.isPaymentRequiredForRole('DRAUGHTSMAN') ?? true;
+    final studentAmt =
+        catalog?.configuredAmountInrForRole('STUDENT') ?? kAnnualAccessPriceInr;
+    final draughtsmanAmt =
+        catalog?.configuredAmountInrForRole('DRAUGHTSMAN') ??
+            kAnnualAccessPriceInr;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.surfaceVariant, width: 1.0),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D1C32).withValues(alpha: 0.04),
+            offset: const Offset(0, 4),
+            blurRadius: 16,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'PORTAL ACCESS & MEMBERSHIP',
+            style: AppTypography.labelMono.copyWith(
+              color: AppColors.outline,
+              letterSpacing: 0.8,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 10),
+          const _PortalPriceRow(
+            label: 'Engineer / Architect',
+            badge: 'FREE ACCESS',
+            isFree: true,
+          ),
+          const SizedBox(height: 8),
+          _PortalPriceRow(
+            label: 'Draughtsman Portal',
+            badge: draughtsmanPaid
+                ? '${formatInrAmount(draughtsmanAmt)} / YEAR'
+                : 'FREE • PAYMENT OFF',
+            isFree: !draughtsmanPaid,
+          ),
+          const SizedBox(height: 8),
+          _PortalPriceRow(
+            label: 'Student Portal',
+            badge: studentPaid
+                ? '${formatInrAmount(studentAmt)} / YEAR'
+                : 'FREE • PAYMENT OFF',
+            isFree: !studentPaid,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PortalPriceRow extends StatelessWidget {
+  final String label;
+  final String badge;
+  final bool isFree;
+
+  const _PortalPriceRow({
+    required this.label,
+    required this.badge,
+    required this.isFree,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: AppTypography.bodyMd.copyWith(
+            color: AppColors.onSurface,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: isFree
+                ? Colors.green.withValues(alpha: 0.1)
+                : AppColors.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            badge,
+            style: AppTypography.labelMonoSm.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: isFree ? Colors.green.shade700 : AppColors.primary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

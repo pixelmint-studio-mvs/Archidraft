@@ -253,6 +253,14 @@ test('Registration Proof Verification, Admin Approval, and Email Workflow', asyn
   });
 
   await t.test('3. Draughtsman Registration with Qualification Certificate Proof', async () => {
+    rawDb.exec(`
+      INSERT INTO registration_intents (id, auth_uid, role, contact_identifier_hash, contact_masked, token_hash, payment_order_id, payment_status, status, expires_at)
+      VALUES ('intent-ver-drg', 'drg-applicant-01', 'DRAUGHTSMAN', 'hash-vd', 'su***@studio', 'tok-vd', 'ord-ver-drg', 'CAPTURED', 'PAID', datetime('now', '+1 day'));
+      INSERT INTO payment_orders (id, internal_receipt, auth_uid, registration_intent_id, purpose, role, provider, provider_order_id, amount_paise, currency, status)
+      VALUES ('ord-ver-drg', 'rcpt-ver-drg', 'drg-applicant-01', 'intent-ver-drg', 'REGISTRATION', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_ver_drg', 100000, 'INR', 'CAPTURED');
+      INSERT INTO payment_transactions (id, payment_order_id, auth_uid, role, provider, provider_order_id, provider_payment_id, amount_paise, currency, payment_status, captured_at, signature_verified, provider_verified)
+      VALUES ('tx-ver-drg', 'ord-ver-drg', 'drg-applicant-01', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_ver_drg', 'pay_rzp_ver_drg', 100000, 'INR', 'CAPTURED', CURRENT_TIMESTAMP, 1, 1);
+    `);
     const dummyJpg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0]);
     const uploadRes = await apiRequest(env, '/api/registration/proof', {
       method: 'POST',
@@ -291,6 +299,14 @@ test('Registration Proof Verification, Admin Approval, and Email Workflow', asyn
   });
 
   await t.test('4. Student Registration with Valid Student ID Card', async () => {
+    rawDb.exec(`
+      INSERT INTO registration_intents (id, auth_uid, role, contact_identifier_hash, contact_masked, token_hash, payment_order_id, payment_status, status, expires_at)
+      VALUES ('intent-ver-stu', 'stu-applicant-01', 'STUDENT', 'hash-vs', 'an***@edu', 'tok-vs', 'ord-ver-stu', 'CAPTURED', 'PAID', datetime('now', '+1 day'));
+      INSERT INTO payment_orders (id, internal_receipt, auth_uid, registration_intent_id, purpose, role, provider, provider_order_id, amount_paise, currency, status)
+      VALUES ('ord-ver-stu', 'rcpt-ver-stu', 'stu-applicant-01', 'intent-ver-stu', 'REGISTRATION', 'STUDENT', 'RAZORPAY', 'order_rzp_ver_stu', 100000, 'INR', 'CAPTURED');
+      INSERT INTO payment_transactions (id, payment_order_id, auth_uid, role, provider, provider_order_id, provider_payment_id, amount_paise, currency, payment_status, captured_at, signature_verified, provider_verified)
+      VALUES ('tx-ver-stu', 'ord-ver-stu', 'stu-applicant-01', 'STUDENT', 'RAZORPAY', 'order_rzp_ver_stu', 'pay_rzp_ver_stu', 100000, 'INR', 'CAPTURED', CURRENT_TIMESTAMP, 1, 1);
+    `);
     const dummyPng = new Uint8Array([0x89, 0x50, 0x4E, 0x47]);
     const uploadRes = await apiRequest(env, '/api/registration/proof', {
       method: 'POST',

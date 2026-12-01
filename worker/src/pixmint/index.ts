@@ -67,6 +67,51 @@ import type { PixmintBindings, PixmintUser, PixmintVariables } from './types';
 
 export const pixmintApp = new Hono<{ Bindings: PixmintBindings; Variables: PixmintVariables }>();
 
+// Helper: Enforce role-based access control on chat operations
+export function checkChatAuthorization(user?: PixmintUser): {
+  allowed: boolean;
+  error?: string;
+  status: 401 | 403;
+  code: string;
+  userRole: string;
+} {
+  if (!user || user.isAnonymous) {
+    return {
+      allowed: false,
+      error: 'Access Denied: Authentication required.',
+      status: 401,
+      code: 'UNAUTHORIZED',
+      userRole: 'unauthenticated',
+    };
+  }
+
+  const rawRoleUpper = (user.rawRole || '').trim().toUpperCase();
+
+  // SEC-01: Explicitly reject CLIENT role access to PIXMINT BOT
+  if (rawRoleUpper === 'CLIENT') {
+    return {
+      allowed: false,
+      error: 'Access Denied: The CLIENT role is not supported in PIXMINT BOT.',
+      status: 403,
+      code: 'FORBIDDEN',
+      userRole: 'client',
+    };
+  }
+
+  // Fail closed on missing, unknown, or guest roles
+  if (user.role === 'guest' || !['engineer', 'draughtsman', 'student', 'admin'].includes(user.role)) {
+    return {
+      allowed: false,
+      error: 'Access Denied: Valid authenticated platform role (ENGINEER, DRAUGHTSMAN, STUDENT, STUDIO_ADMIN) required.',
+      status: 403,
+      code: 'FORBIDDEN',
+      userRole: user.role || 'guest',
+    };
+  }
+
+  return { allowed: true, status: 403, code: 'OK', userRole: user.role };
+}
+
 // 1. Identity & Role Resolution Middleware
 pixmintApp.use('*', async (c, next) => {
   const uid = c.get('uid');
@@ -84,7 +129,31 @@ pixmintApp.use('*', async (c, next) => {
   await next();
 });
 
-// 2. Admin RBAC Guard Middleware (Protects all /admin/* endpoints)
+// 2. Chat RBAC Guard (Protects non-public chat endpoints)
+pixmintApp.use('/chat/*', async (c, next) => {
+  const path = c.req.path;
+  // Public bot status check remains accessible without authentication
+  if (path === '/chat/status' || path === '/api/pixmint/chat/status' || path === '/api/chat/status') {
+    return await next();
+  }
+
+  const user = c.get('pixmintUser') as PixmintUser | undefined;
+  const auth = checkChatAuthorization(user);
+  if (!auth.allowed) {
+    return c.json(
+      {
+        error: auth.error,
+        code: auth.code,
+        userRole: auth.userRole,
+      },
+      auth.status
+    );
+  }
+
+  await next();
+});
+
+// 3. Admin RBAC Guard Middleware (Protects all /admin/* endpoints)
 pixmintApp.use('/admin/*', async (c, next) => {
   const user = c.get('pixmintUser') as PixmintUser | undefined;
 
@@ -157,50 +226,69 @@ export function registerPixmintRoutes(app: Hono<any>): void {
   app.get('/api/chat/status', (c) => handleGetStatus(c));
   app.get('/api/chat/suggestions', async (c) => {
     const uid = c.get('uid');
-    if (uid && c.env?.DB) {
-      c.set('pixmintUser', await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')));
+    const pixmintUser = uid && c.env?.DB ? await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')) : undefined;
+    c.set('pixmintUser', pixmintUser);
+    const auth = checkChatAuthorization(pixmintUser);
+    if (!auth.allowed) {
+      return c.json({ error: auth.error, code: auth.code, userRole: auth.userRole }, auth.status);
     }
     return handleGetSuggestions(c);
   });
   app.post('/api/chat/sessions', async (c) => {
     const uid = c.get('uid');
-    if (uid && c.env?.DB) {
-      c.set('pixmintUser', await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')));
+    const pixmintUser = uid && c.env?.DB ? await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')) : undefined;
+    c.set('pixmintUser', pixmintUser);
+    const auth = checkChatAuthorization(pixmintUser);
+    if (!auth.allowed) {
+      return c.json({ error: auth.error, code: auth.code, userRole: auth.userRole }, auth.status);
     }
     return handleCreateSession(c);
   });
   app.get('/api/chat/sessions', async (c) => {
     const uid = c.get('uid');
-    if (uid && c.env?.DB) {
-      c.set('pixmintUser', await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')));
+    const pixmintUser = uid && c.env?.DB ? await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')) : undefined;
+    c.set('pixmintUser', pixmintUser);
+    const auth = checkChatAuthorization(pixmintUser);
+    if (!auth.allowed) {
+      return c.json({ error: auth.error, code: auth.code, userRole: auth.userRole }, auth.status);
     }
     return handleListSessions(c);
   });
   app.get('/api/chat/sessions/:id/messages', async (c) => {
     const uid = c.get('uid');
-    if (uid && c.env?.DB) {
-      c.set('pixmintUser', await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')));
+    const pixmintUser = uid && c.env?.DB ? await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')) : undefined;
+    c.set('pixmintUser', pixmintUser);
+    const auth = checkChatAuthorization(pixmintUser);
+    if (!auth.allowed) {
+      return c.json({ error: auth.error, code: auth.code, userRole: auth.userRole }, auth.status);
     }
     return handleGetMessages(c);
   });
   app.post('/api/chat/sessions/:id/messages', async (c) => {
     const uid = c.get('uid');
-    if (uid && c.env?.DB) {
-      c.set('pixmintUser', await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')));
+    const pixmintUser = uid && c.env?.DB ? await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')) : undefined;
+    c.set('pixmintUser', pixmintUser);
+    const auth = checkChatAuthorization(pixmintUser);
+    if (!auth.allowed) {
+      return c.json({ error: auth.error, code: auth.code, userRole: auth.userRole }, auth.status);
     }
     return handleSendMessage(c);
   });
   app.post('/api/chat/feedback', async (c) => {
     const uid = c.get('uid');
-    if (uid && c.env?.DB) {
-      c.set('pixmintUser', await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')));
+    const pixmintUser = uid && c.env?.DB ? await resolvePixmintUser(c.env.DB, uid, c.get('tokenPayload')) : undefined;
+    c.set('pixmintUser', pixmintUser);
+    const auth = checkChatAuthorization(pixmintUser);
+    if (!auth.allowed) {
+      return c.json({ error: auth.error, code: auth.code, userRole: auth.userRole }, auth.status);
     }
     return handleSubmitFeedback(c);
   });
 }
 
-export { mapToBotUserRole, detectPromptInjection, checkRateLimit } from './security';
+export { mapToBotUserRole, resolvePixmintUser, detectPromptInjection, checkRateLimit } from './security';
 export { retrieveKnowledge } from './knowledge/retriever';
 export { getBotConfig, updateBotConfig, recordAuditEvent } from './config';
 export { createAiAdapter } from './ai/adapter';
+export { executeReasoningPipeline, resolveConversationContext, extractEntities, detectIntents } from './pipeline';
 

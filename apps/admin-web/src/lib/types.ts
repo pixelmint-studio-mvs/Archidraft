@@ -709,6 +709,12 @@ export interface RegistrationVerification {
   qualification?: string | null;
   date_of_birth?: string | null;
   address?: string | null;
+  payment_required?: boolean;
+  payment_verified?: boolean;
+  payment_status?: string;
+  payment_amount_paise?: number | null;
+  entitlement_status?: string | null;
+  entitlement_expires_at?: string | null;
 }
 
 // ── PIXMINT BOT 2.0 Types ──────────────────────────────────────────────────
@@ -1286,6 +1292,159 @@ export interface AdminFinancialSummary {
   invoices: AdminInvoiceRecord[];
   payments: AdminPaymentRecord[];
 }
+
+// ============================================================================
+// SUBSCRIPTION & PAYMENT GOVERNANCE TYPES (MIGRATION 0029)
+// ============================================================================
+
+export interface PortalPaymentSettings {
+  studentPaymentEnabled: boolean;
+  draughtsmanPaymentEnabled: boolean;
+  studentAmountInr: number;
+  studentAmountPaise: number;
+  draughtsmanAmountInr: number;
+  draughtsmanAmountPaise: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface AdminPaymentOverview {
+  currency: string;
+  annualFeeInr: number;
+  annualFeePaise: number;
+  annualDurationDays: number;
+  portalSettings?: PortalPaymentSettings;
+  metrics: {
+    grossRevenuePaise: number;
+    grossRevenueInr: number;
+    capturedCount: number;
+    failedCount: number;
+    pendingCount?: number;
+    refundedCount: number;
+    refundedPaise: number;
+    refundedInr: number;
+    activeStudents: number;
+    activeDraughtsmen: number;
+    totalActivePaidUsers: number;
+    expiredSubscriptions: number;
+    expiringSoon30d: number;
+    pendingReconciliationAnomalies: number;
+  };
+  recentTransactions: AdminPaymentTransaction[];
+}
+
+export interface AdminPaymentTransaction {
+  order_id: string;
+  internal_receipt: string;
+  user_id?: string | null;
+  auth_uid: string;
+  role: 'STUDENT' | 'DRAUGHTSMAN' | string;
+  purpose: 'REGISTRATION' | 'RENEWAL' | string;
+  provider: string;
+  provider_order_id?: string | null;
+  amount_paise: number;
+  currency: string;
+  order_status: string;
+  order_created_at: string;
+  transaction_id?: string | null;
+  provider_payment_id?: string | null;
+  payment_status?: string | null;
+  captured_at?: string | null;
+  refunded_at?: string | null;
+  refund_id?: string | null;
+  refund_amount_paise?: number | null;
+  failure_reason?: string | null;
+  signature_verified?: number;
+  provider_verified?: number;
+  user_name?: string | null;
+  identification_number?: string | null;
+  contact_masked?: string;
+  entitlement_id?: string | null;
+  entitlement_status?: string | null;
+  starts_at?: string | null;
+  expires_at?: string | null;
+}
+
+export interface AdminSubscriptionRecord {
+  user_id: string;
+  user_name: string;
+  role: 'STUDENT' | 'DRAUGHTSMAN' | string;
+  identification_number?: string | null;
+  verification_status?: string | null;
+  entitlement_id: string;
+  provider: string;
+  provider_transaction_id?: string | null;
+  entitlement_status: 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'REFUNDED' | string;
+  effective_status: 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'REFUNDED' | string;
+  starts_at: string;
+  expires_at: string;
+  is_complimentary: number;
+  granted_by?: string | null;
+  grant_reason?: string | null;
+  revoked_by?: string | null;
+  revocation_reason?: string | null;
+  provider_payment_id?: string | null;
+  amount_paise?: number | null;
+  currency?: string | null;
+  captured_at?: string | null;
+  contact_masked?: string;
+}
+
+export interface AdminReconciliationAnomaly {
+  category: string;
+  severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+  recordId: string;
+  userId?: string | null;
+  role?: string | null;
+  details: string;
+  createdAt?: string | null;
+}
+
+export interface AdminPaymentReconciliationReport {
+  generatedAt: string;
+  healthy: boolean;
+  totalAnomalies: number;
+  summary: Record<string, number>;
+  anomalies: AdminReconciliationAnomaly[];
+}
+
+export interface AdminPaymentAuditLogItem {
+  id: string;
+  actor_user_id?: string | null;
+  actor_role?: string | null;
+  actor_name?: string | null;
+  action: string;
+  target_user_id?: string | null;
+  target_user_name?: string | null;
+  payment_id?: string | null;
+  entitlement_id?: string | null;
+  metadata?: string | null;
+  created_at: string;
+}
+
+export interface AdminPaymentUserDetail {
+  success: boolean;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    identification_number?: string | null;
+    verification_status?: string | null;
+  };
+  entitlementCheck: {
+    entitled: boolean;
+    reasonCode: string;
+    message: string;
+    startsAt: string | null;
+    expiresAt: string | null;
+    daysRemaining: number;
+  };
+  entitlements: any[];
+  transactions: any[];
+  auditLogs: AdminPaymentAuditLogItem[];
+}
+
 
 
 

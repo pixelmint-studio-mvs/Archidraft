@@ -15,6 +15,7 @@ import 'widgets/student_achievements_card.dart';
 import '../../legal/presentation/widgets/document_reader_sheet.dart';
 import '../../legal/presentation/widgets/account_deletion_dialog.dart';
 import '../../legal/data/authoritative_policy_content.dart';
+import '../../payments/presentation/widgets/subscription_status_card.dart';
 
 // ---------------------------------------------------------------------------
 // BLUEPRINT GRID BACKGROUND PAINTER (40px unit from DESIGN.md)
@@ -162,6 +163,8 @@ class ProfileScreen extends ConsumerWidget {
                             ),
                           ),
                         ],
+                        const SizedBox(height: AppSpacing.xl),
+                        SubscriptionStatusCard(profile: profile),
                         const SizedBox(height: AppSpacing.xl),
                         _buildLegalPrivacyCard(context),
                         const SizedBox(height: AppSpacing.xxxl),

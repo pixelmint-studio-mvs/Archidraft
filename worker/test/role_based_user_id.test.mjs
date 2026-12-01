@@ -181,6 +181,18 @@ test('Role-Based User Identification Number & Lifecycle Suite', async (t) => {
     });
     assert.strictEqual(eng2Res.status, 200);
 
+    // 2 Draughtsmen (with paid registration intents) & 2 Students (with paid registration intents)
+    for (const [uid, role] of [['uid-dm-1', 'DRAUGHTSMAN'], ['uid-dm-2', 'DRAUGHTSMAN'], ['uid-st-1', 'STUDENT'], ['uid-st-2', 'STUDENT']]) {
+      rawDb.exec(`
+        INSERT INTO registration_intents (id, auth_uid, role, contact_identifier_hash, contact_masked, token_hash, payment_order_id, payment_status, status, expires_at)
+        VALUES ('intent-${uid}', '${uid}', '${role}', 'hash-${uid}', 'u***@test', 'tok-${uid}', 'ord-${uid}', 'CAPTURED', 'PAID', datetime('now', '+1 day'));
+        INSERT INTO payment_orders (id, internal_receipt, auth_uid, registration_intent_id, purpose, role, provider, provider_order_id, amount_paise, currency, status)
+        VALUES ('ord-${uid}', 'rcpt-${uid}', '${uid}', 'intent-${uid}', 'REGISTRATION', '${role}', 'RAZORPAY', 'order_rzp_${uid}', 100000, 'INR', 'CAPTURED');
+        INSERT INTO payment_transactions (id, payment_order_id, auth_uid, role, provider, provider_order_id, provider_payment_id, amount_paise, currency, payment_status, captured_at, signature_verified, provider_verified)
+        VALUES ('tx-${uid}', 'ord-${uid}', '${uid}', '${role}', 'RAZORPAY', 'order_rzp_${uid}', 'pay_rzp_${uid}', 100000, 'INR', 'CAPTURED', CURRENT_TIMESTAMP, 1, 1);
+      `);
+    }
+
     // 2 Draughtsmen
     const dm1Res = await apiRequest(env, '/api/registration/submit', {
       token: 'uid-dm-1',

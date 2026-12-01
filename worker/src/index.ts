@@ -14,9 +14,28 @@ import { getStudentAchievements } from './achievements';
 import { registerLegalRoutes, assertTermsAccepted } from './legal';
 export { assertTermsAccepted };
 import {
+  registerPaymentRoutes,
+  checkSubscriptionEntitlement,
+  activatePaidEntitlementAtomic,
+  executeDbBatch,
+  getPortalPaymentSettings,
+  getRoleAmountInrFromSettings,
+  getRoleAmountPaiseFromSettings,
+  isPaymentRequiredForRole,
+  isRolePaymentEnabledInSettings,
+  recordPaymentAudit,
+  isPaidRole,
+  sha256Hex,
+  ANNUAL_ACCESS_PRICE_PAISE,
+  type PaidRole,
+  type PaymentTransactionRecord,
+  type RegistrationIntentRecord,
+} from './payments';
+import {
   registerPixmintRoutes,
   pixmintApp,
   mapToBotUserRole,
+  resolvePixmintUser,
   detectPromptInjection,
   checkRateLimit,
   retrieveKnowledge,
@@ -24,6 +43,10 @@ import {
   updateBotConfig,
   recordAuditEvent,
   createAiAdapter,
+  executeReasoningPipeline,
+  resolveConversationContext,
+  extractEntities,
+  detectIntents,
 } from './pixmint';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -59,6 +82,12 @@ type Bindings = {
   MAX_HISTORY_MESSAGES?: string;
   MAX_INPUT_CHARS?: string;
   RATE_LIMIT_PER_MINUTE?: string;
+  RAZORPAY_KEY_ID?: string;
+  RAZORPAY_KEY_SECRET?: string;
+  RAZORPAY_WEBHOOK_SECRET?: string;
+  RAZORPAY_MODE?: string;
+  GOOGLE_PLAY_ALTERNATIVE_BILLING_ENROLLED?: string;
+  APPLE_EXTERNAL_PURCHASE_ENROLLED?: string;
 };
 
 type Variables = {
@@ -108,6 +137,9 @@ app.use('*', async (c, next) => {
           if (parsed.protocol === 'https:' && parsed.hostname.endsWith('.vercel.app')) {
             return origin;
           }
+          if (parsed.protocol === 'https:' && parsed.hostname.endsWith('.archidraft-app.pages.dev')) {
+            return origin;
+          }
         } catch {
           // invalid URL
         }
@@ -135,8 +167,19 @@ app.use('*', async (c, next) => {
   const isPublicPixmintStatus = c.req.method === 'GET' && (c.req.path === '/api/pixmint/chat/status' || c.req.path === '/api/chat/status');
   const isPublicHelpdeskReport = c.req.method === 'POST' && c.req.path === '/api/helpdesk/report';
   const isPublicHelpdeskTicket = c.req.method === 'POST' && c.req.path === '/api/helpdesk/tickets';
+  const isPublicPaymentPlans = c.req.method === 'GET' && c.req.path === '/api/payments/plans';
+  const isPublicRazorpayWebhook = c.req.method === 'POST' && c.req.path === '/api/webhooks/razorpay';
 
-  const isPublicRoute = isPublicDocRead || isPublicBusinessProfile || isPublicVerify || isPublicHealth || isPublicPixmintStatus || isPublicHelpdeskReport || isPublicHelpdeskTicket;
+  const isPublicRoute =
+    isPublicDocRead ||
+    isPublicBusinessProfile ||
+    isPublicVerify ||
+    isPublicHealth ||
+    isPublicPixmintStatus ||
+    isPublicHelpdeskReport ||
+    isPublicHelpdeskTicket ||
+    isPublicPaymentPlans ||
+    isPublicRazorpayWebhook;
 
   const authHeader = c.req.header('Authorization');
   let token: string | undefined;
@@ -198,28 +241,11 @@ app.use('*', async (c, next) => {
 app.use('*', async (c, next) => {
   const uid = c.get('uid');
   if (uid) {
-    let user = await getUser(c.env.DB, uid);
-    let userRole = (user?.role as string) || '';
-    const tokenPayload = (c.get('tokenPayload') as any) || {};
-    const email = ((user?.email || tokenPayload?.email || '') as string).toLowerCase();
-    const isKnownAdmin = email === 'contact@draughtsmanstudio.com' || email === 'zedsuo125@gmail.com' || email.endsWith('@draughtsmanstudio.com');
-    if (isKnownAdmin && user && (user.role !== 'STUDIO_ADMIN' || user.verification_status !== 'APPROVED')) {
-      try {
-        await c.env.DB.prepare("UPDATE users SET role = 'STUDIO_ADMIN', verification_status = 'APPROVED' WHERE id = ?").bind(uid).run();
-      } catch (adminUpErr: any) {
-        if (adminUpErr?.message?.includes('no such column') || adminUpErr?.message?.includes('SQLITE_ERROR')) {
-          await ensureIdentificationSchema(c.env.DB);
-          try {
-            await c.env.DB.prepare("UPDATE users SET role = 'STUDIO_ADMIN', verification_status = 'APPROVED' WHERE id = ?").bind(uid).run();
-          } catch (_) {
-            await c.env.DB.prepare("UPDATE users SET role = 'STUDIO_ADMIN' WHERE id = ?").bind(uid).run().catch(() => {});
-          }
-        }
-      }
-      user = await getUser(c.env.DB, uid);
-      userRole = 'STUDIO_ADMIN';
-    }
-    const isAdmin = ['ADMIN', 'STUDIO_ADMIN'].includes(userRole) || isKnownAdmin;
+    const user = await getUser(c.env.DB, uid);
+    const userRole = (user?.role as string) || '';
+    // SEC-02: Authoritative administrator privileges derived strictly from D1 user role.
+    // Email domain matching (@draughtsmanstudio.com) and hardcoded emails are strictly prohibited.
+    const isAdmin = ['ADMIN', 'STUDIO_ADMIN'].includes(userRole);
     if (user && !isAdmin) {
       const verificationStatus = (user.verification_status as string) || 'APPROVED';
       if (verificationStatus === 'PENDING' || verificationStatus === 'REJECTED') {
@@ -227,12 +253,13 @@ app.use('*', async (c, next) => {
           '/api/users/me',
           '/api/users/profile',
           '/api/registration',
+          '/api/payments/',
           '/api/legal/documents',
           '/api/public/',
         ];
         const isAllowedGet = c.req.method === 'GET' && allowedPrefixes.some(p => c.req.path.startsWith(p));
-        const isRegistrationOp = c.req.path.startsWith('/api/registration');
-        if (!isAllowedGet && !isRegistrationOp) {
+        const isRegistrationOrPaymentOp = c.req.path.startsWith('/api/registration') || c.req.path.startsWith('/api/payments/');
+        if (!isAllowedGet && !isRegistrationOrPaymentOp) {
           if (verificationStatus === 'PENDING') {
             return c.json({
               error: 'Registration pending admin approval. Access to protected features is restricted until approved.',
@@ -285,6 +312,376 @@ app.use('*', async (c, next) => {
 
   await next();
 });
+
+// Enforce paid annual subscription entitlement on Student & Draughtsman endpoints
+app.use('*', async (c, next) => {
+  const path = c.req.path;
+  const method = c.req.method;
+
+  const isEntitlementExempt =
+    (method === 'GET' && path === '/api/health') ||
+    path.startsWith('/api/public/') ||
+    path.startsWith('/api/legal/') ||
+    path === '/api/users/me' ||
+    path.startsWith('/api/users/me/') ||
+    path === '/api/users/profile' ||
+    (method === 'POST' && path === '/api/users') ||
+    path.startsWith('/api/registration') ||
+    path.startsWith('/api/payments/') ||
+    path.startsWith('/api/webhooks/') ||
+    path.startsWith('/api/helpdesk/') ||
+    path.startsWith('/api/notifications') ||
+    path.startsWith('/api/admin/') ||
+    path.startsWith('/api/pixmint/admin/') ||
+    (method === 'GET' && (path === '/api/pixmint/chat/status' || path === '/api/chat/status'));
+
+  if (!isEntitlementExempt) {
+    const uid = c.get('uid');
+    if (uid) {
+      const user = await getUser(c.env.DB, uid);
+      const role = String(user?.role || '').toUpperCase();
+      if (user && isPaidRole(role)) {
+        const entCheck = await checkSubscriptionEntitlement(c.env.DB, uid, role);
+        if (!entCheck.entitled) {
+          return c.json(
+            {
+              error: entCheck.message,
+              code: entCheck.reasonCode,
+              role,
+              expiresAt: entCheck.expiresAt,
+              requiresRenewal: entCheck.hasExpiredPastEntitlement,
+            },
+            403
+          );
+        }
+      }
+    }
+  }
+
+  await next();
+});
+
+type ResolvedPaidRegistrationAuth =
+  | { ok: true; mode: 'FREE_ROLE' | 'ALREADY_ENTITLED' }
+  | {
+      ok: true;
+      mode: 'PAID_INTENT';
+      intent: RegistrationIntentRecord;
+      transaction: PaymentTransactionRecord;
+    }
+  | {
+      ok: false;
+      status: number;
+      body: Record<string, unknown>;
+    };
+
+async function verifyPaidRegistrationIntentForUser(
+  db: D1Database,
+  params: {
+    uid: string;
+    role: string;
+    registrationIntentId?: string | null;
+    registrationIntentToken?: string | null;
+  }
+): Promise<ResolvedPaidRegistrationAuth> {
+  const normalizedRole = params.role.toUpperCase();
+  if (!(await isPaymentRequiredForRole(db, normalizedRole))) {
+    return { ok: true, mode: 'FREE_ROLE' };
+  }
+
+  const existingEnt = await checkSubscriptionEntitlement(db, params.uid, normalizedRole);
+  if (existingEnt.entitled) {
+    return { ok: true, mode: 'ALREADY_ENTITLED' };
+  }
+
+  const intentId = params.registrationIntentId?.trim() || null;
+  const intentToken = params.registrationIntentToken?.trim() || null;
+
+  let intent: RegistrationIntentRecord | null = null;
+  if (intentId) {
+    intent = await db
+      .prepare('SELECT * FROM registration_intents WHERE id = ?')
+      .bind(intentId)
+      .first<RegistrationIntentRecord>();
+
+    if (!intent) {
+      return {
+        ok: false,
+        status: 402,
+        body: {
+          error: '₹1,000 Annual Access payment is required before completing Student or Draughtsman registration.',
+          code: 'PAYMENT_REQUIRED',
+          role: normalizedRole,
+        },
+      };
+    }
+
+    const ownerUid = intent.auth_uid;
+    if (ownerUid && ownerUid !== params.uid) {
+      return {
+        ok: false,
+        status: 403,
+        body: {
+          error: 'Registration payment intent belongs to a different identity.',
+          code: 'INTENT_OWNERSHIP_MISMATCH',
+        },
+      };
+    }
+
+    if (intentToken) {
+      const tokenHash = await sha256Hex(intentToken);
+      if (tokenHash !== intent.token_hash) {
+        return {
+          ok: false,
+          status: 403,
+          body: {
+            error: 'Invalid registration intent verification token.',
+            code: 'INVALID_INTENT_TOKEN',
+          },
+        };
+      }
+    } else if (ownerUid !== params.uid) {
+      return {
+        ok: false,
+        status: 403,
+        body: {
+          error: 'Registration intent verification token is required.',
+          code: 'INVALID_INTENT_TOKEN',
+        },
+      };
+    }
+  } else {
+    intent = await db
+      .prepare(
+        `SELECT * FROM registration_intents
+         WHERE auth_uid = ? AND status IN ('PAID', 'COMPLETED') AND payment_status = 'CAPTURED'
+         ORDER BY CASE WHEN role = ? THEN 0 ELSE 1 END, updated_at DESC LIMIT 1`
+      )
+      .bind(params.uid, normalizedRole)
+      .first<RegistrationIntentRecord>();
+
+    if (!intent) {
+      return {
+        ok: false,
+        status: 402,
+        body: {
+          error: `₹1,000 Annual ${normalizedRole === 'STUDENT' ? 'Student' : 'Draughtsman'} Access payment must be completed and verified before registration.`,
+          code: 'PAYMENT_REQUIRED',
+          role: normalizedRole,
+        },
+      };
+    }
+  }
+
+  if (intent.role !== normalizedRole) {
+    return {
+      ok: false,
+      status: 403,
+      body: {
+        error: `Paid registration intent is locked to ${intent.role} and cannot be used for ${normalizedRole}.`,
+        code: 'ROLE_MISMATCH',
+        paidRole: intent.role,
+        requestedRole: normalizedRole,
+      },
+    };
+  }
+
+  if (
+    intent.status === 'EXPIRED' ||
+    intent.payment_status === 'EXPIRED' ||
+    new Date(intent.expires_at).getTime() <= Date.now()
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      body: {
+        error: 'Registration payment intent has expired.',
+        code: 'REGISTRATION_INTENT_EXPIRED',
+      },
+    };
+  }
+
+  if (intent.status === 'COMPLETED') {
+    const boundOrder = intent.payment_order_id
+      ? await db
+          .prepare('SELECT user_id FROM payment_orders WHERE id = ?')
+          .bind(intent.payment_order_id)
+          .first<{ user_id: string | null }>()
+      : null;
+    if (boundOrder?.user_id && boundOrder.user_id !== params.uid) {
+      return {
+        ok: false,
+        status: 403,
+        body: {
+          error: 'This payment intent has already been consumed by another account.',
+          code: 'INTENT_ALREADY_CONSUMED',
+        },
+      };
+    }
+  }
+
+  if (!intent.payment_order_id || intent.payment_status !== 'CAPTURED' || !['PAID', 'COMPLETED'].includes(intent.status)) {
+    return {
+      ok: false,
+      status: 402,
+      body: {
+        error: 'Verified ₹1,000 captured payment is required to complete registration.',
+        code: 'PAYMENT_REQUIRED',
+        intentStatus: intent.status,
+        paymentStatus: intent.payment_status,
+      },
+    };
+  }
+
+  const capturedTx = await db
+    .prepare(
+      `SELECT pt.*
+       FROM payment_transactions pt
+       LEFT JOIN payment_orders po ON pt.payment_order_id = po.id
+       WHERE pt.payment_order_id = ?
+         AND pt.payment_status = 'CAPTURED'
+         AND pt.amount_paise >= 100
+         AND pt.amount_paise = COALESCE(po.amount_paise, pt.amount_paise)
+         AND UPPER(pt.currency) = 'INR'
+         AND pt.provider_verified = 1
+       ORDER BY pt.created_at DESC LIMIT 1`
+    )
+    .bind(intent.payment_order_id)
+    .first<PaymentTransactionRecord>();
+
+  if (!capturedTx) {
+    return {
+      ok: false,
+      status: 402,
+      body: {
+        error: 'Verified captured payment record not found or was refunded.',
+        code: 'PAYMENT_REQUIRED',
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    mode: 'PAID_INTENT',
+    intent,
+    transaction: capturedTx,
+  };
+}
+
+async function completePaidRegistrationIntentForUser(
+  db: D1Database,
+  params: {
+    uid: string;
+    role: string;
+    resolved: ResolvedPaidRegistrationAuth;
+  }
+) {
+  if (!params.resolved.ok || params.resolved.mode !== 'PAID_INTENT') return null;
+
+  const { intent, transaction } = params.resolved;
+  const paidRole = params.role.toUpperCase() as PaidRole;
+
+  await executeDbBatch(db, [
+    db
+      .prepare(`UPDATE payment_orders SET user_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+      .bind(params.uid, transaction.payment_order_id),
+    db
+      .prepare(`UPDATE payment_transactions SET user_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+      .bind(params.uid, transaction.id),
+    db
+      .prepare(
+        `UPDATE registration_intents
+         SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`
+      )
+      .bind(intent.id),
+  ]);
+
+  const activation = await activatePaidEntitlementAtomic(db, {
+    userId: params.uid,
+    role: paidRole,
+    provider: transaction.provider,
+    transactionId: transaction.id,
+    paymentOrderId: transaction.payment_order_id,
+    capturedAtIso: transaction.captured_at || transaction.created_at,
+    actorUserId: params.uid,
+    actorRole: paidRole,
+    source: 'REGISTRATION_COMPLETION',
+  });
+
+  await recordPaymentAudit(db, {
+    actorUserId: params.uid,
+    actorRole: paidRole,
+    action: 'REGISTRATION_INTENT_COMPLETED',
+    targetUserId: params.uid,
+    paymentId: transaction.id,
+    entitlementId: activation.entitlement.id,
+    metadata: { intentId: intent.id, role: paidRole },
+  });
+
+  return activation.entitlement;
+}
+
+async function enrichRegistrationsWithPayments(db: D1Database, rows: any[]): Promise<any[]> {
+  if (!rows || rows.length === 0) return rows;
+  try {
+    const userIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean))) as string[];
+    const txMap = new Map<string, any>();
+    const entMap = new Map<string, any>();
+
+    if (userIds.length > 0) {
+      const { results: txRows } = await db
+        .prepare(
+          `SELECT user_id, role, payment_status, amount_paise, currency, captured_at, provider_payment_id, provider_verified
+           FROM payment_transactions
+           ORDER BY created_at DESC`
+        )
+        .all<any>();
+      for (const tx of txRows || []) {
+        if (tx.user_id && !txMap.has(tx.user_id)) {
+          txMap.set(tx.user_id, tx);
+        }
+      }
+
+      const { results: entRows } = await db
+        .prepare(
+          `SELECT user_id, role, status, starts_at, expires_at, is_complimentary
+           FROM subscription_entitlements
+           ORDER BY expires_at DESC`
+        )
+        .all<any>();
+      for (const ent of entRows || []) {
+        if (ent.user_id && !entMap.has(ent.user_id)) {
+          entMap.set(ent.user_id, ent);
+        }
+      }
+    }
+
+    const portalSettings = await getPortalPaymentSettings(db);
+
+    return rows.map((row) => {
+      const paid = isRolePaymentEnabledInSettings(portalSettings, String(row.role || ''));
+      const configuredAmountPaise = getRoleAmountPaiseFromSettings(portalSettings, String(row.role || ''));
+      const tx = txMap.get(row.user_id);
+      const ent = entMap.get(row.user_id);
+      const activePaid =
+        !paid ||
+        (ent?.status === 'ACTIVE' && new Date(ent.expires_at).getTime() > Date.now() && (ent.is_complimentary === 1 || tx?.payment_status === 'CAPTURED'));
+      return {
+        ...row,
+        payment_required: paid,
+        payment_verified: activePaid,
+        payment_status: paid ? tx?.payment_status || 'UNPAID' : isPaidRole(String(row.role || '')) ? 'PORTAL_OFF' : 'FREE',
+        payment_amount_paise: paid ? tx?.amount_paise || configuredAmountPaise : 0,
+        configured_amount_paise: configuredAmountPaise,
+        entitlement_status: paid ? ent?.status || 'NONE' : isPaidRole(String(row.role || '')) ? 'PORTAL_OFF' : 'FREE',
+        entitlement_expires_at: paid ? ent?.expires_at || null : null,
+      };
+    });
+  } catch {
+    return rows;
+  }
+}
 
 // Helper: Role prefix and sequential ID generator
 export function getRolePrefix(role?: string): 'ENG' | 'DM' | 'ST' | null {
@@ -555,15 +952,31 @@ app.post('/api/users', async (c) => {
   const db = c.env.DB;
   const existing = await getUser(db, uid);
 
-  if (!existing) {
-    if (email) {
-      const emailConflict = await db.prepare(
-        'SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?'
-      ).bind(email.trim(), uid).first();
-      if (emailConflict) {
-        return c.json({ error: 'An account with this email address already exists.' }, 409);
-      }
+  if (!existing && email) {
+    const emailConflict = await db.prepare(
+      'SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?'
+    ).bind(email.trim(), uid).first();
+    if (emailConflict) {
+      return c.json({ error: 'An account with this email address already exists.' }, 409);
     }
+  }
+
+  let paidRegistrationAuth: ResolvedPaidRegistrationAuth = { ok: true, mode: 'FREE_ROLE' };
+  const rolePaymentRequired = await isPaymentRequiredForRole(db, role);
+  const requiresPaymentValidation = rolePaymentRequired && (!existing || (existing.verification_status !== 'APPROVED' && existing.role !== role));
+  if (rolePaymentRequired && (!existing || existing.verification_status !== 'APPROVED')) {
+    paidRegistrationAuth = await verifyPaidRegistrationIntentForUser(db, {
+      uid,
+      role,
+      registrationIntentId: body.registration_intent_id || body.registrationIntentId || null,
+      registrationIntentToken: body.registration_intent_token || body.registrationIntentToken || null,
+    });
+    if (!paidRegistrationAuth.ok && (!existing || requiresPaymentValidation)) {
+      return c.json(paidRegistrationAuth.body, paidRegistrationAuth.status as any);
+    }
+  }
+
+  if (!existing) {
 
     const hasProof = !!(body.proof_file_id || body.proof_file_name);
     const verificationStatus = hasProof ? 'PENDING' : (isTest ? 'APPROVED' : 'PENDING');
@@ -648,6 +1061,13 @@ app.post('/api/users', async (c) => {
       `).bind(name, mobile || null, date_of_birth || null, address || null, company_name || null, college_name || null, qualification || null, uid).run();
     }
   }
+  if (paidRegistrationAuth.ok && paidRegistrationAuth.mode === 'PAID_INTENT') {
+    await completePaidRegistrationIntentForUser(db, {
+      uid,
+      role,
+      resolved: paidRegistrationAuth,
+    });
+  }
   return c.json({ success: true });
 });
 
@@ -703,12 +1123,12 @@ app.get('/api/users/me', async (c) => {
     const priorReg = await c.env.DB.prepare(
       'SELECT * FROM registration_verifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1'
     ).bind(uid).first();
-    const isKnownAdmin = email.toLowerCase() === 'contact@draughtsmanstudio.com' || email.toLowerCase() === 'zedsuo125@gmail.com' || email.toLowerCase().endsWith('@draughtsmanstudio.com');
-    if (!priorReg && !isKnownAdmin) {
+    // SEC-02: User role requires explicit registered / approved profile. Email heuristics strictly removed.
+    if (!priorReg) {
       return c.json({ error: 'User not found' }, 404);
     }
-    const role = (priorReg?.role as string) || (isKnownAdmin ? 'STUDIO_ADMIN' : 'STUDENT');
-    const status = (priorReg?.status as string) || (isKnownAdmin ? 'APPROVED' : 'PENDING');
+    const role = (priorReg?.role as string) || 'STUDENT';
+    const status = (priorReg?.status as string) || 'PENDING';
     let identId: string | null = null;
     try {
       identId = getRolePrefix(role) ? await allocateIdentificationNumber(c.env.DB, role, uid) : null;
@@ -729,23 +1149,9 @@ app.get('/api/users/me', async (c) => {
   const reg = await c.env.DB.prepare(
     'SELECT * FROM registration_verifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1'
   ).bind(uid).first();
-  const isKnownAdmin = ((user.email || '') as string).toLowerCase() === 'contact@draughtsmanstudio.com' || ((user.email || '') as string).toLowerCase() === 'zedsuo125@gmail.com' || ((user.email || '') as string).toLowerCase().endsWith('@draughtsmanstudio.com');
-  if (isKnownAdmin && (user.role !== 'STUDIO_ADMIN' || user.verification_status !== 'APPROVED')) {
-    try {
-      await c.env.DB.prepare("UPDATE users SET role = 'STUDIO_ADMIN', verification_status = 'APPROVED' WHERE id = ?").bind(uid).run();
-    } catch (adminUpErr: any) {
-      if (adminUpErr?.message?.includes('no such column') || adminUpErr?.message?.includes('SQLITE_ERROR')) {
-        await ensureIdentificationSchema(c.env.DB);
-        try {
-          await c.env.DB.prepare("UPDATE users SET role = 'STUDIO_ADMIN', verification_status = 'APPROVED' WHERE id = ?").bind(uid).run();
-        } catch (_) {
-          await c.env.DB.prepare("UPDATE users SET role = 'STUDIO_ADMIN' WHERE id = ?").bind(uid).run().catch(() => {});
-        }
-      }
-    }
-    user.role = 'STUDIO_ADMIN';
-    user.verification_status = 'APPROVED';
-  } else if (!isKnownAdmin && reg?.role && user.role !== reg.role) {
+  // SEC-02: Role synchronization strictly respects authoritative registration / D1 role.
+  // Email-based automatic admin promotion is completely removed.
+  if (reg?.role && user.role !== reg.role) {
     const canonicalRole = reg.role as string;
     const expectedPrefix = getRolePrefix(canonicalRole);
     let newIdent = user.identification_number as string | null;
@@ -764,12 +1170,55 @@ app.get('/api/users/me', async (c) => {
     user.role = canonicalRole;
     if (newIdent) user.identification_number = newIdent;
   }
+
+  let subscription: Record<string, unknown>;
+  const currentRole = String(user.role || '').toUpperCase();
+  if (isPaidRole(currentRole)) {
+    const portalSettings = await getPortalPaymentSettings(c.env.DB);
+    const portalPaymentRequired = isRolePaymentEnabledInSettings(portalSettings, currentRole);
+    const configuredAmountInr = getRoleAmountInrFromSettings(portalSettings, currentRole);
+    const configuredAmountPaise = getRoleAmountPaiseFromSettings(portalSettings, currentRole);
+    const entCheck = await checkSubscriptionEntitlement(c.env.DB, uid, currentRole);
+    subscription = {
+      paymentRequired: portalPaymentRequired,
+      amountInr: portalPaymentRequired ? configuredAmountInr : 0,
+      amountPaise: portalPaymentRequired ? configuredAmountPaise : 0,
+      configuredAmountInr,
+      configuredAmountPaise,
+      entitled: entCheck.entitled,
+      reasonCode: entCheck.reasonCode,
+      status: portalPaymentRequired
+        ? entCheck.entitlement?.status || (entCheck.hasExpiredPastEntitlement ? 'EXPIRED' : 'NONE')
+        : 'WAIVED',
+      startsAt: entCheck.startsAt,
+      expiresAt: entCheck.expiresAt,
+      daysRemaining: entCheck.daysRemaining,
+      renewalEligible: portalPaymentRequired,
+    };
+  } else {
+    subscription = {
+      paymentRequired: false,
+      amountInr: 0,
+      amountPaise: 0,
+      configuredAmountInr: 0,
+      configuredAmountPaise: 0,
+      entitled: true,
+      reasonCode: 'FREE_ROLE',
+      status: 'FREE',
+      startsAt: null,
+      expiresAt: null,
+      daysRemaining: null,
+      renewalEligible: false,
+    };
+  }
+
   return c.json({
     ...user,
-    role: isKnownAdmin ? 'STUDIO_ADMIN' : user.role,
-    verification_status: isKnownAdmin ? 'APPROVED' : (reg?.status || user.verification_status || 'APPROVED'),
+    role: user.role,
+    verification_status: reg?.status || user.verification_status || 'APPROVED',
     rejection_reason: reg?.rejection_reason || user.rejection_reason || null,
     registration: reg || null,
+    subscription,
   });
 });
 
@@ -922,6 +1371,17 @@ app.post('/api/registration/submit', async (c) => {
     return c.json({ error: 'An account with this email address already exists.' }, 409);
   }
 
+  // Enforce pre-registration ₹1,000 captured payment for STUDENT and DRAUGHTSMAN
+  const paidRegistrationAuth = await verifyPaidRegistrationIntentForUser(db, {
+    uid,
+    role,
+    registrationIntentId: body.registration_intent_id || body.registrationIntentId || null,
+    registrationIntentToken: body.registration_intent_token || body.registrationIntentToken || null,
+  });
+  if (!paidRegistrationAuth.ok) {
+    return c.json(paidRegistrationAuth.body, paidRegistrationAuth.status as any);
+  }
+
   const regId = crypto.randomUUID();
   const docType = proof_document_type || (role === 'STUDENT' ? 'STUDENT_ID' : (role === 'DRAUGHTSMAN' ? 'QUALIFICATION_CERTIFICATE' : 'DEGREE_CERTIFICATE'));
   const fileId = proof_file_id || regId;
@@ -1009,10 +1469,25 @@ app.post('/api/registration/submit', async (c) => {
   // Send acknowledgement email
   await sendRegistrationAcknowledgementEmail(db, { name: name.trim(), email: email.trim() });
 
+  const entitlement = await completePaidRegistrationIntentForUser(db, {
+    uid,
+    role,
+    resolved: paidRegistrationAuth,
+  });
+
   return c.json({
     success: true,
     verification_status: 'PENDING',
     registration_id: regId,
+    entitlement: entitlement
+      ? {
+          id: entitlement.id,
+          role: entitlement.role,
+          status: entitlement.status,
+          startsAt: entitlement.starts_at,
+          expiresAt: entitlement.expires_at,
+        }
+      : null,
   });
 });
 
@@ -1143,13 +1618,13 @@ app.get('/api/admin/registrations', async (c) => {
 
   try {
     const { results } = await c.env.DB.prepare(query).bind(...binds).all();
-    return c.json(results || []);
+    return c.json(await enrichRegistrationsWithPayments(c.env.DB, results || []));
   } catch (err: any) {
     console.warn('[Admin Registrations] Fallback query without identification_number:', err?.message);
     const fallbackQuery = query.replace('u.identification_number,', '').replace('OR LOWER(COALESCE(u.identification_number, \'\')) LIKE ?', '');
     const fallbackBinds = search ? binds.slice(0, binds.length - 1) : binds;
     const { results } = await c.env.DB.prepare(fallbackQuery).bind(...fallbackBinds).all();
-    return c.json(results || []);
+    return c.json(await enrichRegistrationsWithPayments(c.env.DB, results || []));
   }
 });
 
@@ -1178,7 +1653,8 @@ app.get('/api/admin/registrations/:id', async (c) => {
     `).bind(regId, regId).first();
 
     if (!reg) return c.json({ error: 'Registration not found' }, 404);
-    return c.json(reg);
+    const enriched = await enrichRegistrationsWithPayments(c.env.DB, [reg]);
+    return c.json(enriched[0]);
   } catch (err: any) {
     console.warn('[Admin Registrations by ID] Fallback query without identification_number:', err?.message);
     const reg = await c.env.DB.prepare(`
@@ -1195,7 +1671,8 @@ app.get('/api/admin/registrations/:id', async (c) => {
     `).bind(regId, regId).first();
 
     if (!reg) return c.json({ error: 'Registration not found' }, 404);
-    return c.json(reg);
+    const enriched = await enrichRegistrationsWithPayments(c.env.DB, [reg]);
+    return c.json(enriched[0]);
   }
 });
 
@@ -1218,6 +1695,21 @@ app.post('/api/admin/registrations/:id/approve', async (c) => {
     return c.json({ error: 'Administrators cannot approve their own registration', code: 'SELF_APPROVAL_FORBIDDEN' }, 400);
   }
 
+  const targetRole = (reg.role as string) || 'STUDENT';
+  if (isPaidRole(targetRole)) {
+    const entCheck = await checkSubscriptionEntitlement(c.env.DB, reg.user_id as string, targetRole);
+    if (!entCheck.entitled) {
+      return c.json(
+        {
+          error: 'Cannot approve unpaid Student or Draughtsman registration. Verified ₹1,000 annual payment is required first.',
+          code: 'PAYMENT_VERIFICATION_REQUIRED',
+          reasonCode: entCheck.reasonCode,
+        },
+        400
+      );
+    }
+  }
+
   const reviewerName = (user.name as string) || (user.email as string) || 'Administrator';
   const now = new Date().toISOString();
 
@@ -1232,7 +1724,6 @@ app.post('/api/admin/registrations/:id/approve', async (c) => {
     WHERE id = ?
   `).bind(uid, reviewerName, now, reg.id).run();
 
-  const targetRole = (reg.role as string) || 'STUDENT';
   const expectedPrefix = getRolePrefix(targetRole);
   let updatedIdentId: string | null = null;
   const targetUser = await getUser(c.env.DB, reg.user_id as string);
@@ -8698,10 +9189,12 @@ app.onError(async (err, c) => {
 
 registerLegalRoutes(app);
 registerPixmintRoutes(app);
+registerPaymentRoutes(app);
 
 export {
   pixmintApp,
   mapToBotUserRole,
+  resolvePixmintUser,
   detectPromptInjection,
   checkRateLimit,
   retrieveKnowledge,
@@ -8709,5 +9202,9 @@ export {
   updateBotConfig,
   recordAuditEvent,
   createAiAdapter,
+  executeReasoningPipeline,
+  resolveConversationContext,
+  extractEntities,
+  detectIntents,
 };
 export default app;

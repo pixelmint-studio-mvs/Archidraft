@@ -210,6 +210,14 @@ test('Registration Role Mapping & Lifecycle Suite', async (t) => {
 
   await t.test('2. Draughtsman registration maps and persists to DRAUGHTSMAN with DM_ ID and qualification certificate', async () => {
     const uid = 'drg-test-user-01';
+    rawDb.exec(`
+      INSERT INTO registration_intents (id, auth_uid, role, contact_identifier_hash, contact_masked, token_hash, payment_order_id, payment_status, status, expires_at)
+      VALUES ('intent-drg-map', '${uid}', 'DRAUGHTSMAN', 'hash-dm', 'ka***@studio', 'tok-dm', 'ord-drg-map', 'CAPTURED', 'PAID', datetime('now', '+1 day'));
+      INSERT INTO payment_orders (id, internal_receipt, auth_uid, registration_intent_id, purpose, role, provider, provider_order_id, amount_paise, currency, status)
+      VALUES ('ord-drg-map', 'rcpt-drg-map', '${uid}', 'intent-drg-map', 'REGISTRATION', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_drg_map', 100000, 'INR', 'CAPTURED');
+      INSERT INTO payment_transactions (id, payment_order_id, auth_uid, role, provider, provider_order_id, provider_payment_id, amount_paise, currency, payment_status, captured_at, signature_verified, provider_verified)
+      VALUES ('tx-drg-map', 'ord-drg-map', '${uid}', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_drg_map', 'pay_rzp_drg_map', 100000, 'INR', 'CAPTURED', CURRENT_TIMESTAMP, 1, 1);
+    `);
     const dummyJpg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0]);
 
     // Step A: Upload proof
@@ -268,6 +276,14 @@ test('Registration Role Mapping & Lifecycle Suite', async (t) => {
 
   await t.test('3. Student registration maps and persists to STUDENT with ST_ ID and student ID card', async () => {
     const uid = 'stu-test-user-01';
+    rawDb.exec(`
+      INSERT INTO registration_intents (id, auth_uid, role, contact_identifier_hash, contact_masked, token_hash, payment_order_id, payment_status, status, expires_at)
+      VALUES ('intent-stu-map', '${uid}', 'STUDENT', 'hash-st', 'ro***@edu', 'tok-st', 'ord-stu-map', 'CAPTURED', 'PAID', datetime('now', '+1 day'));
+      INSERT INTO payment_orders (id, internal_receipt, auth_uid, registration_intent_id, purpose, role, provider, provider_order_id, amount_paise, currency, status)
+      VALUES ('ord-stu-map', 'rcpt-stu-map', '${uid}', 'intent-stu-map', 'REGISTRATION', 'STUDENT', 'RAZORPAY', 'order_rzp_stu_map', 100000, 'INR', 'CAPTURED');
+      INSERT INTO payment_transactions (id, payment_order_id, auth_uid, role, provider, provider_order_id, provider_payment_id, amount_paise, currency, payment_status, captured_at, signature_verified, provider_verified)
+      VALUES ('tx-stu-map', 'ord-stu-map', '${uid}', 'STUDENT', 'RAZORPAY', 'order_rzp_stu_map', 'pay_rzp_stu_map', 100000, 'INR', 'CAPTURED', CURRENT_TIMESTAMP, 1, 1);
+    `);
     const dummyPng = new Uint8Array([0x89, 0x50, 0x4E, 0x47]);
 
     // Step A: Upload proof
@@ -389,6 +405,15 @@ test('Registration Role Mapping & Lifecycle Suite', async (t) => {
       INSERT INTO users (id, email, name, role, verification_status, identification_number)
       VALUES (?, 'raj.draftsman@firm.com', 'Raj', 'STUDENT', 'PENDING', 'ST_99')
     `).run(uid);
+
+    rawDb.exec(`
+      INSERT INTO registration_intents (id, auth_uid, role, contact_identifier_hash, contact_masked, token_hash, payment_order_id, payment_status, status, expires_at)
+      VALUES ('intent-pre-drg', '${uid}', 'DRAUGHTSMAN', 'hash-pre', 'ra***@firm.com', 'tok-pre', 'ord-pre-drg', 'CAPTURED', 'PAID', datetime('now', '+1 day'));
+      INSERT INTO payment_orders (id, internal_receipt, auth_uid, registration_intent_id, purpose, role, provider, provider_order_id, amount_paise, currency, status)
+      VALUES ('ord-pre-drg', 'rcpt-pre-drg', '${uid}', 'intent-pre-drg', 'REGISTRATION', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_pre_drg', 100000, 'INR', 'CAPTURED');
+      INSERT INTO payment_transactions (id, payment_order_id, auth_uid, role, provider, provider_order_id, provider_payment_id, amount_paise, currency, payment_status, captured_at, signature_verified, provider_verified)
+      VALUES ('tx-pre-drg', 'ord-pre-drg', '${uid}', 'DRAUGHTSMAN', 'RAZORPAY', 'order_rzp_pre_drg', 'pay_rzp_pre_drg', 100000, 'INR', 'CAPTURED', CURRENT_TIMESTAMP, 1, 1);
+    `);
 
     // Now submit registration as DRAUGHTSMAN
     const submitRes = await apiRequest(env, '/api/registration/submit', {

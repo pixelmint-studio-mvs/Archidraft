@@ -103,6 +103,12 @@ function seedUser(rawDb, { id, email, role, name = 'Test User', status = 'ACTIVE
     VALUES ('${id}', '${email}', '${role}', '${name}', '${status}', '${verification}')
     ON CONFLICT(id) DO UPDATE SET email=excluded.email, role=excluded.role, status=excluded.status;
   `);
+  if (role === 'STUDENT' || role === 'DRAUGHTSMAN') {
+    rawDb.prepare(`
+      INSERT OR IGNORE INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+      VALUES (?, ?, ?, 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement')
+    `).run(`ent-${id}`, id, role);
+  }
 }
 
 function makeAuthHeaders(uid, extra = {}) {
@@ -138,8 +144,8 @@ test('PIXMINT BOT 2.0 — Phase 5 Comprehensive E2E Verification', async (t) => 
     }, env);
     assert.equal(engAdminRes.status, 403, 'Engineer must be rejected from admin endpoint (403)');
 
-    // 1.2 CLIENT mapping & access
-    assert.equal(mapToBotUserRole('CLIENT'), 'engineer');
+    // 1.2 CLIENT mapping & access (SEC-01: CLIENT must NEVER inherit ENGINEER permissions)
+    assert.equal(mapToBotUserRole('CLIENT'), 'guest');
     const clientAdminRes = await app.request('/api/pixmint/admin/analytics', {
       headers: makeAuthHeaders('usr-client-202'),
     }, env);

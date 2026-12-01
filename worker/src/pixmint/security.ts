@@ -29,12 +29,15 @@ export function mapToBotUserRole(rawRole?: string): BotUserRole {
     case 'ADMIN':
       return 'admin';
     case 'ENGINEER':
-    case 'CLIENT':
       return 'engineer';
     case 'DRAUGHTSMAN':
       return 'draughtsman';
     case 'STUDENT':
       return 'student';
+    case 'CLIENT':
+      // SEC-01: CLIENT must NEVER inherit ENGINEER permissions.
+      // Unsupported roles fail closed to 'guest'.
+      return 'guest';
     default:
       return 'guest';
   }
@@ -42,6 +45,9 @@ export function mapToBotUserRole(rawRole?: string): BotUserRole {
 
 /**
  * Resolves authoritative user identity and role strictly from the D1 users table.
+ * SEC-02: Email-based role inference, domain heuristics, hardcoded admin identities,
+ * and client-supplied roles are strictly prohibited. The role is resolved solely
+ * from the D1 users table record.
  */
 export async function resolvePixmintUser(
   db: D1Database,
@@ -54,11 +60,8 @@ export async function resolvePixmintUser(
     .first<{ id: string; email: string; role: string; status?: string }>();
 
   const email = userRow?.email || tokenPayload?.email || undefined;
-  let rawRole = userRow?.role || undefined;
-  const normalizedEmail = (email || '').toLowerCase();
-  if (!rawRole && (normalizedEmail === 'contact@draughtsmanstudio.com' || normalizedEmail === 'zedsuo125@gmail.com' || normalizedEmail.endsWith('@draughtsmanstudio.com'))) {
-    rawRole = 'STUDIO_ADMIN';
-  }
+  // Authoritative role strictly from D1 user record. No email heuristics.
+  const rawRole = userRow?.role || undefined;
   const botRole = mapToBotUserRole(rawRole);
 
   return {

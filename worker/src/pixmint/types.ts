@@ -21,6 +21,57 @@ export interface ChatSource {
   path: string;
   section?: string;
   category: string;
+  snippet?: string;
+  docRef?: string;
+}
+
+export type QueryIntent =
+  | 'SUBMISSION_WORKFLOW'
+  | 'REVISION_MANAGEMENT'
+  | 'DRAWING_REVIEW'
+  | 'CAD_STANDARDS'
+  | 'STRUCTURAL_CONCEPTS'
+  | 'PROJECT_STATUS'
+  | 'STUDENT_TRAINING'
+  | 'CERTIFICATE_VERIFICATION'
+  | 'ADMIN_GOVERNANCE'
+  | 'TROUBLESHOOTING'
+  | 'CLARIFICATION_NEEDED'
+  | 'SECURITY_DENIAL'
+  | 'GREETING'
+  | 'AMBIGUOUS'
+  | 'IDENTITY_GOVERNANCE';
+
+export interface ExtractedEntities {
+  drawingFormats: string[];
+  disciplines: string[];
+  roles: string[];
+  revisionTags: string[];
+  stageMilestones: string[];
+  standards: string[];
+  structuralElements: string[];
+}
+
+export interface ResolvedContext {
+  rawQuery: string;
+  normalizedQuery: string;
+  correctedQuery: string;
+  reformulatedQuery: string;
+  intents: QueryIntent[];
+  primaryIntent: QueryIntent;
+  entities: ExtractedEntities;
+  antecedentTopic?: string;
+  isFollowUp: boolean;
+  needsClarification: boolean;
+  clarificationPrompt?: string;
+}
+
+export interface PipelineExecutionResult {
+  context: ResolvedContext;
+  retrieval: RetrievalResult;
+  generation: AiGenerationResult;
+  validatedSources: ChatSource[];
+  hasEducationalDisclaimer: boolean;
 }
 
 export interface ChatMessageRecord {

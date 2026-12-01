@@ -1,6 +1,7 @@
 
 
 import '../../../shared/utils/date_parser.dart';
+import '../../payments/domain/subscription_models.dart';
 
 /// Represents the user's profile data stored in Firestore `users/{uid}`.
 ///
@@ -61,6 +62,9 @@ class UserProfile {
   /// Permanent role-based user identification number (e.g. ENG_01, DM_01, ST_01).
   final String? identificationNumber;
 
+  /// Annual subscription entitlement summary from `/api/users/me`.
+  final SubscriptionSummary? subscription;
+
   /// Timestamp when the profile was last updated.
   final DateTime? updatedAt;
 
@@ -80,6 +84,7 @@ class UserProfile {
     this.verificationStatus,
     this.rejectionReason,
     this.identificationNumber,
+    this.subscription,
     this.updatedAt,
   });
 
@@ -101,6 +106,9 @@ class UserProfile {
       verificationStatus: data['verification_status'] as String?,
       rejectionReason: data['rejection_reason'] as String?,
       identificationNumber: (data['identification_number'] ?? data['user_number']) as String?,
+      subscription: data['subscription'] is Map<String, dynamic>
+          ? SubscriptionSummary.fromMap(data['subscription'] as Map<String, dynamic>)
+          : null,
       updatedAt: DateParser.parse(data['updated_at']),
     );
   }
@@ -153,6 +161,7 @@ class UserProfile {
     String? verificationStatus,
     String? rejectionReason,
     String? identificationNumber,
+    SubscriptionSummary? subscription,
   }) {
     return UserProfile(
       id: id,
@@ -170,6 +179,7 @@ class UserProfile {
       verificationStatus: verificationStatus ?? this.verificationStatus,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       identificationNumber: identificationNumber ?? this.identificationNumber,
+      subscription: subscription ?? this.subscription,
       updatedAt: updatedAt,
     );
   }

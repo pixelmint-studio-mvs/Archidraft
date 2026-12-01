@@ -103,6 +103,12 @@ function seedUser(rawDb, { id, email, role, name = 'Test User', status = 'ACTIVE
     VALUES ('${id}', '${email}', '${role}', '${name}', '${status}', '${verification}')
     ON CONFLICT(id) DO UPDATE SET email=excluded.email, role=excluded.role, status=excluded.status;
   `);
+  if (role === 'STUDENT' || role === 'DRAUGHTSMAN') {
+    rawDb.prepare(`
+      INSERT OR IGNORE INTO subscription_entitlements (id, user_id, role, provider, status, starts_at, expires_at, is_complimentary, grant_reason)
+      VALUES (?, ?, ?, 'ADMIN_COMP', 'ACTIVE', datetime('now', '-1 day'), datetime('now', '+365 days'), 1, 'Test fixture entitlement')
+    `).run(`ent-${id}`, id, role);
+  }
 }
 
 test('PIXMINT BOT 2.0 — End-to-End Test Suite', async (t) => {
@@ -131,7 +137,8 @@ test('PIXMINT BOT 2.0 — End-to-End Test Suite', async (t) => {
   // ==========================================================================
   await t.test('1. Role mapping translates ARCHI DRAFT roles correctly', () => {
     assert.equal(mapToBotUserRole('ENGINEER'), 'engineer');
-    assert.equal(mapToBotUserRole('CLIENT'), 'engineer');
+    // SEC-01: CLIENT must NEVER inherit ENGINEER permissions.
+    assert.equal(mapToBotUserRole('CLIENT'), 'guest');
     assert.equal(mapToBotUserRole('DRAUGHTSMAN'), 'draughtsman');
     assert.equal(mapToBotUserRole('STUDENT'), 'student');
     assert.equal(mapToBotUserRole('STUDIO_ADMIN'), 'admin');
