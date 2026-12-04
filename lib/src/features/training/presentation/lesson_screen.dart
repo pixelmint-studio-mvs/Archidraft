@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
@@ -8,6 +7,7 @@ import 'package:open_filex/open_filex.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/certificate_action_buttons.dart';
 import '../../profile/providers/credentials_providers.dart';
 import '../domain/lesson.dart';
 import '../providers/training_providers.dart';
@@ -161,7 +161,7 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
     final certId = lesson.certificateId;
     final token = lesson.verificationToken;
     final hasCert = certId != null && certId.isNotEmpty;
-    final verifyUrl = lesson.publicVerificationUrl;
+    final lookupId = (token != null && token.isNotEmpty) ? token : certId;
 
     return Container(
       width: double.infinity,
@@ -278,9 +278,8 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
             ),
           ],
           const SizedBox(height: AppSpacing.lg),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ElevatedButton.icon(
                 onPressed: _isDownloadingCert || !hasCert
@@ -304,29 +303,16 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
                     : const Icon(Icons.picture_as_pdf, size: 18),
                 label: const Text('Download Certificate PDF'),
               ),
-              OutlinedButton.icon(
-                onPressed: () {
-                  if (token != null && token.isNotEmpty) {
-                    context.push('/verify/$token');
-                  } else if (hasCert) {
-                    context.push('/verify/$certId');
-                  }
-                  Clipboard.setData(ClipboardData(text: verifyUrl));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Public verification link copied to clipboard')),
-                  );
-                },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: BorderSide(color: AppColors.primary.withValues(alpha: 0.5)),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                  ),
+              if (hasCert) ...[
+                const SizedBox(height: AppSpacing.sm),
+                CertificateExternalActions(
+                  verifyUrl: lesson.publicVerificationUrl,
+                  linkedInUrl: lesson.linkedInAddUrl,
+                  onVerifyInApp: (lookupId != null && lookupId.isNotEmpty)
+                      ? () => context.push('/verify/$lookupId')
+                      : null,
                 ),
-                icon: const Icon(Icons.qr_code, size: 18),
-                label: const Text('Verify Certificate'),
-              ),
+              ],
             ],
           ),
         ],

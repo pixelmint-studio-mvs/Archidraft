@@ -620,20 +620,20 @@ export default function SettingsPage() {
 
                       <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                         <span className="text-slate-400 text-[10px] uppercase font-sans font-semibold block">Statutory Grievance Officer</span>
-                        <span className="text-amber-700 font-semibold">
-                          {telemetry?.legalBusinessProfile?.grievanceOfficerName || 'PENDING_VERIFICATION'}
+                        <span className="text-emerald-700 font-semibold">
+                          {telemetry?.legalBusinessProfile?.grievanceOfficerName || 'MOHAMMED MOSIN S'}
                         </span>
                         <span className="text-slate-500 block text-[11px]">
-                          {telemetry?.legalBusinessProfile?.grievanceEmail || 'mosin@draughtsmanstudio.com'}
+                          {telemetry?.legalBusinessProfile?.grievanceEmail || 'support@draughtsmanstudio.com'}
                         </span>
                       </div>
 
                       <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 md:col-span-2">
                         <span className="text-slate-400 text-[10px] uppercase font-sans font-semibold block">Registered Physical Address Status</span>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
-                          <span className="font-semibold text-amber-800">
-                            {telemetry?.legalBusinessProfile?.physicalAddressStatus || 'PENDING_VERIFICATION'}
+                          <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
+                          <span className="font-semibold text-emerald-800">
+                            {telemetry?.legalBusinessProfile?.physicalAddressStatus || 'CLAIMED'}
                           </span>
                           <span className="text-slate-400">({telemetry?.legalBusinessProfile?.physicalAddressCountry || 'India'})</span>
                         </div>

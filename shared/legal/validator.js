@@ -46,7 +46,7 @@ assert(profile.businessIdentity.structure === 'Sole Proprietorship', 'Business s
 assert(profile.businessIdentity.legalProprietor === 'MOHAMMED MOSIN S', 'Proprietor is MOHAMMED MOSIN S');
 assert(profile.businessIdentity.operatingBrand === 'DRAUGHTSMAN STUDIO', 'Operating brand is DRAUGHTSMAN STUDIO');
 assert(profile.productIdentity.productName === 'ARCHI DRAFT', 'Product name is ARCHI DRAFT');
-assert(profile.contactInformation.grievanceEmail === 'mosin@draughtsmanstudio.com', 'Grievance email is mosin@draughtsmanstudio.com');
+assert(profile.contactInformation.grievanceEmail === 'support@draughtsmanstudio.com', 'Grievance email is support@draughtsmanstudio.com');
 assert(profile.contactInformation.supportEmail === 'support@draughtsmanstudio.com', 'Support email is support@draughtsmanstudio.com');
 assert(profile.contactInformation.privacyEmail === 'support@draughtsmanstudio.com', 'Privacy email is support@draughtsmanstudio.com');
 

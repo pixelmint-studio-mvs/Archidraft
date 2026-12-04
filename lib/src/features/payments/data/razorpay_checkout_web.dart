@@ -20,6 +20,23 @@ extension _RazorpayJsExt on _RazorpayJs {
   external void on(String event, JSFunction callback);
 }
 
+String _readJsString(JSObject obj, String key) {
+  final raw = obj.getProperty(key.toJS);
+  if (raw == null || raw.isUndefinedOrNull) return '';
+  if (raw.isA<JSString>()) return (raw as JSString).toDart;
+  return raw.dartify()?.toString() ?? '';
+}
+
+String? _sanitizeContact(String? rawContact) {
+  if (rawContact == null) return null;
+  final trimmed = rawContact.trim();
+  if (trimmed.isEmpty) return null;
+  final hasPlus = trimmed.startsWith('+');
+  final digits = trimmed.replaceAll(RegExp(r'[^\d]'), '');
+  if (digits.isEmpty) return null;
+  return hasPlus ? '+$digits' : digits;
+}
+
 Future<void> _ensureCheckoutScriptLoaded() async {
   if (_razorpayConstructor != null) return;
 
@@ -78,10 +95,11 @@ Future<RazorpayCheckoutResult> openRazorpayCheckoutImpl({
 
   final completer = Completer<RazorpayCheckoutResult>();
 
+  final cleanContact = _sanitizeContact(prefillContact);
   final prefillMap = <String, Object?>{
     if (prefillName != null && prefillName.trim().isNotEmpty) 'name': prefillName.trim(),
     if (prefillEmail != null && prefillEmail.trim().isNotEmpty) 'email': prefillEmail.trim(),
-    if (prefillContact != null && prefillContact.trim().isNotEmpty) 'contact': prefillContact.trim(),
+    'contact': ?cleanContact,
   };
 
   final options = <String, Object?>{
@@ -100,9 +118,9 @@ Future<RazorpayCheckoutResult> openRazorpayCheckoutImpl({
     'handler'.toJS,
     ((JSObject response) {
       if (completer.isCompleted) return;
-      final paymentId = (response.getProperty('razorpay_payment_id'.toJS) as JSString?)?.toDart ?? '';
-      final rzpOrderId = (response.getProperty('razorpay_order_id'.toJS) as JSString?)?.toDart ?? '';
-      final signature = (response.getProperty('razorpay_signature'.toJS) as JSString?)?.toDart ?? '';
+      final paymentId = _readJsString(response, 'razorpay_payment_id');
+      final rzpOrderId = _readJsString(response, 'razorpay_order_id');
+      final signature = _readJsString(response, 'razorpay_signature');
 
       if (paymentId.isEmpty || signature.isEmpty) {
         completer.completeError(
@@ -145,10 +163,12 @@ Future<RazorpayCheckoutResult> openRazorpayCheckoutImpl({
       String? reason;
       if (errObj != null && errObj.isA<JSObject>()) {
         final eo = errObj as JSObject;
-        final d = (eo.getProperty('description'.toJS) as JSString?)?.toDart;
-        if (d != null && d.isNotEmpty) desc = d;
-        code = (eo.getProperty('code'.toJS) as JSString?)?.toDart;
-        reason = (eo.getProperty('reason'.toJS) as JSString?)?.toDart;
+        final d = _readJsString(eo, 'description');
+        if (d.isNotEmpty) desc = d;
+        final c = _readJsString(eo, 'code');
+        code = c.isNotEmpty ? c : null;
+        final r = _readJsString(eo, 'reason');
+        reason = r.isNotEmpty ? r : null;
       }
       completer.completeError(
         RazorpayCheckoutFailedException(desc, code: code, reason: reason),

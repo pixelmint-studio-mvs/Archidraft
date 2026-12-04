@@ -1,5 +1,20 @@
+# Global Web Security Headers (SAMEORIGIN allows same-origin 3D monogram iframe; COOP preserves Razorpay & Firebase popups)
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: geolocation=(), camera=(), microphone=(self)
+
 # HTML, bootstrap and app configuration - Never cache so updates are immediate
 /index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+/download
+  Cache-Control: no-cache, no-store, must-revalidate
+/download.html
+  Cache-Control: no-cache, no-store, must-revalidate
+/models_viewer_frame.html
   Cache-Control: no-cache, no-store, must-revalidate
 /flutter_bootstrap.js
   Cache-Control: no-cache, no-store, must-revalidate
@@ -25,4 +40,3 @@
 # CanvasKit WebAssembly engine binaries - 1 day cache (tied to Flutter engine)
 /canvaskit/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=86400
-

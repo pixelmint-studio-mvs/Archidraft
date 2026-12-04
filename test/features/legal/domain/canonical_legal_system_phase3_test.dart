@@ -162,15 +162,15 @@ void main() {
       }
     });
 
-    test('6. BusinessConfiguration retains strict business structure and pending notices', () {
+    test('6. BusinessConfiguration retains strict business structure and claimed governance', () {
       expect(BusinessConfiguration.legalProprietor, equals('MOHAMMED MOSIN S'));
       expect(BusinessConfiguration.operatingBrand, equals('DRAUGHTSMAN STUDIO'));
       expect(BusinessConfiguration.productName, equals('ARCHI DRAFT'));
       expect(BusinessConfiguration.structure, equals('Sole Proprietorship'));
-      expect(BusinessConfiguration.physicalAddressStatus, equals('PENDING_VERIFICATION'));
-      expect(BusinessConfiguration.grievanceOfficerStatus, equals('PENDING_VERIFICATION'));
+      expect(BusinessConfiguration.physicalAddressStatus, equals('CLAIMED'));
+      expect(BusinessConfiguration.grievanceOfficerStatus, equals('CLAIMED'));
       expect(BusinessConfiguration.supportEmail, equals('support@draughtsmanstudio.com'));
-      expect(BusinessConfiguration.grievanceEmail, equals('mosin@draughtsmanstudio.com'));
+      expect(BusinessConfiguration.grievanceEmail, equals('support@draughtsmanstudio.com'));
     });
   });
 }

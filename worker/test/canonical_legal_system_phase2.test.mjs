@@ -148,8 +148,8 @@ test('PHASE 2: Canonical Legal Database Foundation & User Rights Suite', async (
     assert.equal(profile.legal_proprietor, 'MOHAMMED MOSIN S');
     assert.equal(profile.operating_brand, 'DRAUGHTSMAN STUDIO');
     assert.equal(profile.business_structure, 'Sole Proprietorship');
-    assert.equal(profile.physical_address_status, 'PENDING_VERIFICATION');
-    assert.equal(profile.grievance_officer_appointment_status, 'PENDING_VERIFICATION');
+    assert.equal(profile.physical_address_status, 'CLAIMED');
+    assert.equal(profile.grievance_officer_appointment_status, 'CLAIMED');
   });
 
   await t.test('3. Data Retention Policies Seed Integrity', () => {

@@ -1,3 +1,5 @@
+import '../../verification/domain/certificate_links.dart';
+
 class Lesson {
   final String id;
   final String moduleId;
@@ -25,7 +27,15 @@ class Lesson {
 
   bool get isCompleted => status == 'COMPLETED';
   bool get hasCertificate => certificateId != null && certificateId!.isNotEmpty;
-  String get publicVerificationUrl => 'https://www.draughtsmanstudio.com/verify?id=${certificateId ?? ''}${verificationToken != null ? '&token=$verificationToken' : ''}';
+  String get publicVerificationUrl => buildPublicVerificationUrl(
+        credentialId: certificateId ?? '',
+        verificationToken: verificationToken,
+      );
+  String get linkedInAddUrl => buildLinkedInAddCertificationUrl(
+        certificateName: title,
+        credentialId: certificateId ?? '',
+        verificationToken: verificationToken,
+      );
 
   factory Lesson.fromMap(Map<String, dynamic> data) {
     return Lesson(

@@ -1,0 +1,7 @@
+# Exclude local/gitignored env overrides so Vercel project environment settings remain authoritative
+.env
+.env.*
+!.env.example
+.next/
+node_modules/
+.vercel/

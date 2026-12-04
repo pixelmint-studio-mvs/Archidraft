@@ -21,22 +21,25 @@ Widget buildPlatform3DViewer({
     );
   }
 
-  return ModelViewer(
-    src: assetPath,
-    alt: 'Archi Draft Architectural Hexagonal Monogram 3D',
-    autoRotate: autoRotate,
-    autoRotateDelay: 0,
-    rotationPerSecond: rotationSpeed,
-    orientation: '0 90deg 0',
-    cameraControls: false,
-    disableZoom: true,
-    disablePan: true,
-    disableTap: true,
-    backgroundColor: Colors.transparent,
-    shadowIntensity: 1.2,
-    shadowSoftness: 0.5,
-    cameraOrbit: '0deg 90deg 105%',
-    fieldOfView: '32deg',
-    loading: Loading.eager,
+  return IgnorePointer(
+    ignoring: !interactive,
+    child: ModelViewer(
+      src: assetPath,
+      alt: 'Archi Draft Architectural Hexagonal Monogram 3D',
+      autoRotate: autoRotate,
+      autoRotateDelay: 0,
+      rotationPerSecond: rotationSpeed,
+      orientation: '0 90deg 0',
+      cameraControls: interactive,
+      disableZoom: !interactive,
+      disablePan: !interactive,
+      disableTap: !interactive,
+      backgroundColor: Colors.transparent,
+      shadowIntensity: 1.2,
+      shadowSoftness: 0.5,
+      cameraOrbit: '0deg 90deg 105%',
+      fieldOfView: '32deg',
+      loading: Loading.eager,
+    ),
   );
 }

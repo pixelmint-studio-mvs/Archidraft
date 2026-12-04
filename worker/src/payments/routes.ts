@@ -12,6 +12,7 @@ import {
   type PaymentProviderName,
   type PaymentTransactionRecord,
   type RegistrationIntentRecord,
+  type StagedRegistrationFulfillmentHandler,
   type SubscriptionEntitlementRecord,
   isFreeRole,
   isPaidRole,
@@ -19,6 +20,7 @@ import {
 } from './types';
 import { generateSecureToken, sha256Hex } from './crypto';
 import { PaymentProviderError, type RazorpayTransport, getPaymentProviderAdapter } from './providers';
+import { checkRateLimit } from '../pixmint/security';
 import {
   MAX_PORTAL_AMOUNT_INR,
   MIN_PORTAL_AMOUNT_INR,
@@ -36,8 +38,93 @@ import {
 } from './entitlements';
 import { runPaymentReconciliation } from './reconciliation';
 
+let activeStagedRegistrationHandler: StagedRegistrationFulfillmentHandler | undefined;
+const stagedSchemaEnsuredDbs = new WeakSet<object>();
+
+export async function ensureStagedRegistrationIntentColumns(db: D1Database): Promise<void> {
+  if (db && typeof db === 'object' && stagedSchemaEnsuredDbs.has(db as object)) {
+    return;
+  }
+  const cols = [
+    'ALTER TABLE registration_intents ADD COLUMN staged_name TEXT',
+    'ALTER TABLE registration_intents ADD COLUMN staged_email TEXT',
+    'ALTER TABLE registration_intents ADD COLUMN staged_mobile TEXT',
+    'ALTER TABLE registration_intents ADD COLUMN staged_proof_file_id TEXT',
+    'ALTER TABLE registration_intents ADD COLUMN staged_proof_file_name TEXT',
+    'ALTER TABLE registration_intents ADD COLUMN staged_proof_file_size INTEGER',
+    'ALTER TABLE registration_intents ADD COLUMN staged_proof_content_type TEXT',
+    'ALTER TABLE registration_intents ADD COLUMN staged_proof_object_key TEXT',
+    'ALTER TABLE registration_intents ADD COLUMN staged_proof_document_type TEXT',
+    'ALTER TABLE registration_intents ADD COLUMN auto_registration_id TEXT',
+  ];
+  for (const sql of cols) {
+    try {
+      await db.prepare(sql).run();
+    } catch {
+      // Column already exists
+    }
+  }
+  if (db && typeof db === 'object') {
+    stagedSchemaEnsuredDbs.add(db as object);
+  }
+}
+
+async function maybeFulfillStagedRegistration(
+  db: D1Database,
+  order: PaymentOrderRecord,
+  transaction: PaymentTransactionRecord
+): Promise<{ registrationId: string; entitlement: SubscriptionEntitlementRecord | null } | null> {
+  if (order.purpose !== 'REGISTRATION' || !order.registration_intent_id || !activeStagedRegistrationHandler) {
+    return null;
+  }
+  try {
+    await ensureStagedRegistrationIntentColumns(db);
+    const intent = await db
+      .prepare('SELECT * FROM registration_intents WHERE id = ?')
+      .bind(order.registration_intent_id)
+      .first<RegistrationIntentRecord>();
+    if (
+      !intent ||
+      !intent.staged_name ||
+      !intent.staged_email ||
+      (!intent.staged_proof_file_id && !intent.staged_proof_object_key)
+    ) {
+      return null;
+    }
+    return await activeStagedRegistrationHandler(db, { order, transaction, intent });
+  } catch (err) {
+    console.warn('[Payments] Staged registration auto-fulfillment warning:', err);
+    return null;
+  }
+}
+
 async function getD1User(db: D1Database, uid: string) {
   return await db.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first<any>();
+}
+
+function enforcePaymentRateLimit(
+  c: Context<any>,
+  uid: string,
+  action: 'intent' | 'order' | 'verify',
+  limitPerMinute = 30
+) {
+  const isCfWorker = typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+  const isTestRuntime = !isCfWorker && typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+  if (isTestRuntime && (c.env as any)?.__enableRateLimitInTest !== true) {
+    return null;
+  }
+  const rl = checkRateLimit(`pay:${action}:${uid}`, limitPerMinute);
+  if (!rl.allowed) {
+    c.header('Retry-After', String(Math.ceil(rl.resetMs / 1000)));
+    return c.json(
+      {
+        error: 'Too many payment requests. Please wait a moment and try again.',
+        code: 'RATE_LIMIT_EXCEEDED',
+      },
+      429
+    );
+  }
+  return null;
 }
 
 function getRazorpayTransport(env: PaymentBindings): RazorpayTransport | undefined {
@@ -505,6 +592,11 @@ async function recordCapturedPaymentAndFulfill(
           source: params.source,
         });
         entitlement = act.entitlement;
+      } else {
+        const autoReg = await maybeFulfillStagedRegistration(db, order, existingTxByProviderId);
+        if (autoReg?.entitlement) {
+          entitlement = autoReg.entitlement;
+        }
       }
     }
 
@@ -637,6 +729,11 @@ async function recordCapturedPaymentAndFulfill(
       });
       entitlement = act.entitlement;
     }
+  } else if (txRow) {
+    const autoReg = await maybeFulfillStagedRegistration(db, order, txRow);
+    if (autoReg?.entitlement) {
+      entitlement = autoReg.entitlement;
+    }
   }
 
   return {
@@ -646,7 +743,13 @@ async function recordCapturedPaymentAndFulfill(
   };
 }
 
-export function registerPaymentRoutes(app: Hono<any>): void {
+export function registerPaymentRoutes(
+  app: Hono<any>,
+  options?: { onStagedRegistrationCaptured?: StagedRegistrationFulfillmentHandler }
+): void {
+  if (options?.onStagedRegistrationCaptured) {
+    activeStagedRegistrationHandler = options.onStagedRegistrationCaptured;
+  }
   // 1. Public plan catalog (no secrets exposed; reflects live Student/Draughtsman ON/OFF switches)
   app.get('/api/payments/plans', async (c) => {
     const env = c.env as PaymentBindings;
@@ -723,11 +826,29 @@ export function registerPaymentRoutes(app: Hono<any>): void {
     const uid = c.get('uid');
     if (!uid) return c.json({ error: 'Unauthorized', code: 'UNAUTHORIZED' }, 401);
 
+    const rlLimited = enforcePaymentRateLimit(c, uid, 'intent', 30);
+    if (rlLimited) return rlLimited;
+
     const db = c.env.DB as D1Database;
+    await ensureStagedRegistrationIntentColumns(db);
     await expireStaleRegistrationIntents(db);
 
     const body = await c.req.json().catch(() => ({}));
     const requestedRole = String(body.role || '').trim().toUpperCase();
+    const stagedSrc = body.stagedRegistration && typeof body.stagedRegistration === 'object'
+      ? body.stagedRegistration
+      : body;
+    const stagedName = stagedSrc.name ? String(stagedSrc.name).trim() : null;
+    const stagedEmail = (stagedSrc.email || body.email) ? String(stagedSrc.email || body.email).trim() : null;
+    const stagedMobile = (stagedSrc.mobile || body.mobile) ? String(stagedSrc.mobile || body.mobile).trim() : null;
+    const stagedProofFileId = stagedSrc.proof_file_id ? String(stagedSrc.proof_file_id).trim() : null;
+    const stagedProofFileName = stagedSrc.proof_file_name ? String(stagedSrc.proof_file_name).trim() : null;
+    const stagedProofFileSize = stagedSrc.proof_file_size !== undefined && stagedSrc.proof_file_size !== null
+      ? Number(stagedSrc.proof_file_size)
+      : null;
+    const stagedProofContentType = stagedSrc.proof_content_type ? String(stagedSrc.proof_content_type).trim() : null;
+    const stagedProofObjectKey = stagedSrc.proof_object_key ? String(stagedSrc.proof_object_key).trim() : null;
+    const stagedProofDocType = stagedSrc.proof_document_type ? String(stagedSrc.proof_document_type).trim() : null;
 
     if (isFreeRole(requestedRole)) {
       return c.json(
@@ -763,6 +884,45 @@ export function registerPaymentRoutes(app: Hono<any>): void {
     const roleAmountInr = getRoleAmountInrFromSettings(portalSettings, requestedRole);
     const roleAmountPaise = roleAmountInr * 100;
 
+    // Prevent accidental duplicate registration payment for an already-registered D1 account
+    if (stagedEmail) {
+      const otherEmailOwner = await db
+        .prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?')
+        .bind(stagedEmail, uid)
+        .first<{ id: string }>();
+      if (otherEmailOwner) {
+        return c.json(
+          {
+            error: 'An account with this email address already exists. Please sign in instead.',
+            code: 'EMAIL_ALREADY_REGISTERED',
+          },
+          409
+        );
+      }
+    }
+    const existingAccount = await getD1User(db, uid);
+    if (existingAccount) {
+      const verStatus = String(existingAccount.verification_status || 'APPROVED').toUpperCase();
+      if (verStatus === 'APPROVED') {
+        return c.json(
+          {
+            error: 'An approved account with this email already exists. Please sign in to access or renew your membership.',
+            code: 'ACCOUNT_ALREADY_REGISTERED',
+          },
+          409
+        );
+      }
+      if (verStatus === 'PENDING') {
+        return c.json(
+          {
+            error: 'Your registration has already been submitted and is pending admin review.',
+            code: 'REGISTRATION_ALREADY_PENDING',
+          },
+          409
+        );
+      }
+    }
+
     // Prevent switching roles on an already-PAID intent owned by this user
     const existingPaidIntent = await db
       .prepare(
@@ -790,8 +950,34 @@ export function registerPaymentRoutes(app: Hono<any>): void {
       const recoveryToken = generateSecureToken(32);
       const tokenHash = await sha256Hex(recoveryToken);
       await db
-        .prepare(`UPDATE registration_intents SET token_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
-        .bind(tokenHash, existingPaidIntent.id)
+        .prepare(
+          `UPDATE registration_intents
+           SET token_hash = ?,
+               staged_name = COALESCE(?, staged_name),
+               staged_email = COALESCE(?, staged_email),
+               staged_mobile = COALESCE(?, staged_mobile),
+               staged_proof_file_id = COALESCE(?, staged_proof_file_id),
+               staged_proof_file_name = COALESCE(?, staged_proof_file_name),
+               staged_proof_file_size = COALESCE(?, staged_proof_file_size),
+               staged_proof_content_type = COALESCE(?, staged_proof_content_type),
+               staged_proof_object_key = COALESCE(?, staged_proof_object_key),
+               staged_proof_document_type = COALESCE(?, staged_proof_document_type),
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`
+        )
+        .bind(
+          tokenHash,
+          stagedName,
+          stagedEmail,
+          stagedMobile,
+          stagedProofFileId,
+          stagedProofFileName,
+          stagedProofFileSize,
+          stagedProofContentType,
+          stagedProofObjectKey,
+          stagedProofDocType,
+          existingPaidIntent.id
+        )
         .run();
 
       const paidOrder = existingPaidIntent.payment_order_id
@@ -843,10 +1029,30 @@ export function registerPaymentRoutes(app: Hono<any>): void {
       .prepare(
         `INSERT INTO registration_intents (
           id, auth_uid, role, contact_identifier_hash, contact_masked, token_hash,
-          payment_status, status, expires_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', 'AWAITING_PAYMENT', ?)`
+          payment_status, status, expires_at,
+          staged_name, staged_email, staged_mobile,
+          staged_proof_file_id, staged_proof_file_name, staged_proof_file_size,
+          staged_proof_content_type, staged_proof_object_key, staged_proof_document_type
+        ) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', 'AWAITING_PAYMENT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .bind(intentId, uid, requestedRole, contactIdentifierHash, contactMasked, tokenHash, expiresAt)
+      .bind(
+        intentId,
+        uid,
+        requestedRole,
+        contactIdentifierHash,
+        contactMasked,
+        tokenHash,
+        expiresAt,
+        stagedName,
+        stagedEmail,
+        stagedMobile,
+        stagedProofFileId,
+        stagedProofFileName,
+        stagedProofFileSize,
+        stagedProofContentType,
+        stagedProofObjectKey,
+        stagedProofDocType
+      )
       .run();
 
     await recordPaymentAudit(db, {
@@ -941,6 +1147,9 @@ export function registerPaymentRoutes(app: Hono<any>): void {
   app.post('/api/payments/orders', async (c) => {
     const uid = c.get('uid');
     if (!uid) return c.json({ error: 'Unauthorized', code: 'UNAUTHORIZED' }, 401);
+
+    const rlLimited = enforcePaymentRateLimit(c, uid, 'order', 30);
+    if (rlLimited) return rlLimited;
 
     const db = c.env.DB as D1Database;
     const env = c.env as PaymentBindings;
@@ -1224,6 +1433,9 @@ export function registerPaymentRoutes(app: Hono<any>): void {
     const uid = c.get('uid');
     if (!uid) return c.json({ error: 'Unauthorized', code: 'UNAUTHORIZED' }, 401);
 
+    const rlLimited = enforcePaymentRateLimit(c, uid, 'verify', 30);
+    if (rlLimited) return rlLimited;
+
     const db = c.env.DB as D1Database;
     const env = c.env as PaymentBindings;
     const body = await c.req.json().catch(() => ({}));
@@ -1344,10 +1556,11 @@ export function registerPaymentRoutes(app: Hono<any>): void {
         source: 'VERIFY_ENDPOINT',
       });
 
+      const postUser = order.user_id ? { id: order.user_id } : await getD1User(db, uid);
       const entitlement = fulfilled.entitlement
         ? fulfilled.entitlement
-        : order.user_id
-          ? (await checkSubscriptionEntitlement(db, order.user_id, order.role)).entitlement || null
+        : postUser?.id
+          ? (await checkSubscriptionEntitlement(db, postUser.id, order.role)).entitlement || null
           : null;
 
       return c.json({
@@ -1361,7 +1574,7 @@ export function registerPaymentRoutes(app: Hono<any>): void {
         purpose: order.purpose,
         role: order.role,
         registrationIntentId: order.registration_intent_id,
-        registrationCompleted: order.purpose === 'RENEWAL' || Boolean(order.user_id),
+        registrationCompleted: order.purpose === 'RENEWAL' || Boolean(postUser?.id),
         entitlement,
       });
     } catch (err: any) {
@@ -1378,15 +1591,48 @@ export function registerPaymentRoutes(app: Hono<any>): void {
     if (!uid) return c.json({ error: 'Unauthorized', code: 'UNAUTHORIZED' }, 401);
 
     const db = c.env.DB as D1Database;
+    const env = c.env as PaymentBindings;
     const orderId = c.req.param('orderId');
 
-    const order = await db
+    let order = await db
       .prepare('SELECT * FROM payment_orders WHERE id = ? OR provider_order_id = ?')
       .bind(orderId, orderId)
       .first<PaymentOrderRecord>();
 
     if (!order) return c.json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }, 404);
     if (order.auth_uid !== uid) return c.json({ error: 'Forbidden', code: 'FORBIDDEN' }, 403);
+
+    if (
+      order.status !== 'CAPTURED' &&
+      ['CREATED', 'ATTEMPTED', 'AUTHORIZED'].includes(order.status) &&
+      order.provider === 'RAZORPAY' &&
+      order.provider_order_id
+    ) {
+      const adapter = getPaymentProviderAdapter('RAZORPAY', getRazorpayTransport(env));
+      const liveCaptured = await adapter.fetchCapturedOrderPayment?.(env, order.provider_order_id);
+      const expectedPaise = Number(order.amount_paise || ANNUAL_ACCESS_PRICE_PAISE);
+      if (
+        liveCaptured &&
+        liveCaptured.captured &&
+        liveCaptured.status === 'CAPTURED' &&
+        liveCaptured.amountPaise === expectedPaise &&
+        liveCaptured.currency === ANNUAL_ACCESS_CURRENCY
+      ) {
+        await recordCapturedPaymentAndFulfill(db, {
+          order,
+          providerPaymentId: liveCaptured.providerPaymentId,
+          capturedAtIso: liveCaptured.capturedAtIso || new Date().toISOString(),
+          signatureVerified: false,
+          providerVerified: true,
+          source: 'VERIFY_ENDPOINT',
+        });
+        const refreshed = await db
+          .prepare('SELECT * FROM payment_orders WHERE id = ?')
+          .bind(order.id)
+          .first<PaymentOrderRecord>();
+        if (refreshed) order = refreshed;
+      }
+    }
 
     const tx = await db
       .prepare('SELECT * FROM payment_transactions WHERE payment_order_id = ? ORDER BY created_at DESC LIMIT 1')
@@ -1572,6 +1818,7 @@ export function registerPaymentRoutes(app: Hono<any>): void {
     const auth = await requireAdmin(c);
     if (!auth.ok) return auth.res;
     const db = c.env.DB as D1Database;
+    await ensureStagedRegistrationIntentColumns(db);
 
     const nowIso = new Date().toISOString();
     const soonIso = addDaysUtcIso(nowIso, 30);
@@ -1655,8 +1902,8 @@ export function registerPaymentRoutes(app: Hono<any>): void {
                   pt.signature_verified,
                   pt.provider_verified,
                   COALESCE(pt.user_id, po.user_id, po.auth_uid) AS user_id,
-                  u.name AS user_name,
-                  u.email AS user_email,
+                  COALESCE(u.name, ri.staged_name) AS user_name,
+                  COALESCE(u.email, ri.staged_email) AS user_email,
                   u.identification_number,
                   se.id AS entitlement_id,
                   se.status AS entitlement_status,
@@ -1665,6 +1912,7 @@ export function registerPaymentRoutes(app: Hono<any>): void {
            FROM payment_orders po
            LEFT JOIN payment_transactions pt ON pt.payment_order_id = po.id
            LEFT JOIN users u ON COALESCE(pt.user_id, po.user_id, po.auth_uid) = u.id
+           LEFT JOIN registration_intents ri ON po.registration_intent_id = ri.id
            LEFT JOIN subscription_entitlements se ON se.provider_transaction_id = pt.id
            ORDER BY COALESCE(pt.captured_at, po.created_at) DESC LIMIT 15`
         )
@@ -1743,6 +1991,7 @@ export function registerPaymentRoutes(app: Hono<any>): void {
     const auth = await requireAdmin(c);
     if (!auth.ok) return auth.res;
     const db = c.env.DB as D1Database;
+    await ensureStagedRegistrationIntentColumns(db);
 
     const role = c.req.query('role')?.toUpperCase();
     const provider = c.req.query('provider')?.toUpperCase();
@@ -1776,8 +2025,8 @@ export function registerPaymentRoutes(app: Hono<any>): void {
         pt.provider_verified,
         po.created_at,
         COALESCE(pt.user_id, po.user_id, po.auth_uid) AS user_id,
-        u.name AS user_name,
-        u.email AS user_email,
+        COALESCE(u.name, ri.staged_name) AS user_name,
+        COALESCE(u.email, ri.staged_email) AS user_email,
         u.identification_number,
         se.id AS entitlement_id,
         se.status AS entitlement_status,
@@ -1787,7 +2036,8 @@ export function registerPaymentRoutes(app: Hono<any>): void {
         se.expires_at AS subscription_expiry
       FROM payment_orders po
       LEFT JOIN payment_transactions pt ON pt.payment_order_id = po.id
-      LEFT JOIN users u ON COALESCE(pt.user_id, po.user_id) = u.id
+      LEFT JOIN users u ON COALESCE(pt.user_id, po.user_id, po.auth_uid) = u.id
+      LEFT JOIN registration_intents ri ON po.registration_intent_id = ri.id
       LEFT JOIN subscription_entitlements se ON se.provider_transaction_id = pt.id
       WHERE 1=1
     `;
@@ -1825,8 +2075,8 @@ export function registerPaymentRoutes(app: Hono<any>): void {
         LOWER(po.internal_receipt) LIKE ?
         OR LOWER(COALESCE(po.provider_order_id, '')) LIKE ?
         OR LOWER(COALESCE(pt.provider_payment_id, '')) LIKE ?
-        OR LOWER(COALESCE(u.name, '')) LIKE ?
-        OR LOWER(COALESCE(u.email, '')) LIKE ?
+        OR LOWER(COALESCE(u.name, ri.staged_name, '')) LIKE ?
+        OR LOWER(COALESCE(u.email, ri.staged_email, '')) LIKE ?
         OR LOWER(COALESCE(u.identification_number, '')) LIKE ?
       )`;
       const pat = `%${search}%`;

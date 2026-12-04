@@ -107,6 +107,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return '/landing';
       }
 
+      // Hold user on /register while pre-registration checkout & submission are actively executing
+      if (currentPath == '/register' && ref.read(registrationFlowActiveProvider)) {
+        return null;
+      }
+
       // For logged in users, wait until profile is loaded
       final profileAsync = ref.read(userProfileProvider);
       if (profileAsync.isLoading) {
@@ -586,6 +591,9 @@ class _GoRouterAuthNotifier extends ChangeNotifier {
       notifyListeners();
     });
     _ref.listen(preLoginTermsProvider, (_, _) {
+      notifyListeners();
+    });
+    _ref.listen(registrationFlowActiveProvider, (_, _) {
       notifyListeners();
     });
   }

@@ -299,6 +299,56 @@ export class RazorpayProviderAdapter implements PaymentProviderAdapter {
       rawStatus,
     };
   }
+
+  async fetchCapturedOrderPayment(
+    env: PaymentBindings,
+    providerOrderId: string
+  ): Promise<ProviderPaymentDetails | null> {
+    if (!providerOrderId || !this.isConfigured(env)) return null;
+    try {
+      const { keyId, keySecret } = this.getCredentials(env);
+      const res = await this.transport(
+        `https://api.razorpay.com/v1/orders/${encodeURIComponent(providerOrderId)}/payments`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: basicAuthHeader(keyId, keySecret),
+          },
+        }
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      const items = Array.isArray(data?.items) ? data.items : [];
+      const capturedItem = items.find((item: any) => {
+        const raw = String(item?.status || '').toLowerCase();
+        return (
+          raw === 'captured' &&
+          item?.captured !== false &&
+          String(item?.order_id || '') === providerOrderId
+        );
+      });
+      if (!capturedItem) return null;
+      const capturedAtIso =
+        typeof capturedItem.created_at === 'number'
+          ? new Date(capturedItem.created_at * 1000).toISOString()
+          : new Date().toISOString();
+      return {
+        providerPaymentId: String(capturedItem.id),
+        providerOrderId: String(capturedItem.order_id || providerOrderId),
+        amountPaise: Number(capturedItem.amount || 0),
+        currency: String(capturedItem.currency || '').toUpperCase(),
+        status: 'CAPTURED',
+        rawStatus: String(capturedItem.status || 'captured'),
+        captured: true,
+        capturedAtIso,
+        failureReason: null,
+        refundStatus: capturedItem.refund_status || null,
+        amountRefundedPaise: Number(capturedItem.amount_refunded || 0),
+      };
+    } catch {
+      return null;
+    }
+  }
 }
 
 /**

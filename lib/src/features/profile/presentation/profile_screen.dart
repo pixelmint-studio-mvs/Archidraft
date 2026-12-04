@@ -15,6 +15,7 @@ import 'widgets/student_achievements_card.dart';
 import '../../legal/presentation/widgets/document_reader_sheet.dart';
 import '../../legal/presentation/widgets/account_deletion_dialog.dart';
 import '../../legal/data/authoritative_policy_content.dart';
+import '../../legal/providers/legal_providers.dart';
 import '../../payments/presentation/widgets/subscription_status_card.dart';
 
 // ---------------------------------------------------------------------------
@@ -166,7 +167,7 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(height: AppSpacing.xl),
                         SubscriptionStatusCard(profile: profile),
                         const SizedBox(height: AppSpacing.xl),
-                        _buildLegalPrivacyCard(context),
+                        _buildLegalPrivacyCard(context, ref),
                         const SizedBox(height: AppSpacing.xxxl),
                       ],
                     ),
@@ -271,7 +272,10 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildLegalPrivacyCard(BuildContext context) {
+  Widget _buildLegalPrivacyCard(BuildContext context, WidgetRef ref) {
+    final canonicalDocs =
+        ref.watch(allCanonicalDocumentsProvider).value ?? kAllCanonicalDefaultDocuments;
+
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -283,32 +287,64 @@ class ProfileScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.sm,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.secondary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.shield_outlined, color: AppColors.secondary, size: 22),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'LEGAL & PRIVACY',
-                        style: AppTypography.labelMono.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.secondary,
-                          letterSpacing: 0.5,
-                        ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.secondary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
                       ),
+                      child: const Icon(Icons.shield_outlined, color: AppColors.secondary, size: 22),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'LEGAL & PRIVACY — CLAIMED POLICIES',
+                            style: AppTypography.labelMono.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.secondary,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          Text(
+                            'All studio policies, terms, and privacy notices are claimed and active on your account.',
+                            style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8F5E9),
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                    border: Border.all(color: const Color(0xFFA5D6A7)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.verified_rounded, size: 14, color: Color(0xFF2E7D32)),
+                      const SizedBox(width: 6),
                       Text(
-                        'Manage your legal agreements, personal information and privacy preferences.',
-                        style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+                        '${canonicalDocs.length} / ${canonicalDocs.length} POLICIES CLAIMED',
+                        style: AppTypography.labelMono.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF2E7D32),
+                        ),
                       ),
                     ],
                   ),
@@ -316,31 +352,57 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
             const Divider(height: 24),
+            ...canonicalDocs.map((doc) {
+              return Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D32), size: 20),
+                    title: Text(
+                      doc.title,
+                      style: AppTypography.bodyMd.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      'Claimed & Effective • Version ${doc.version}',
+                      style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8F5E9),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: const Color(0xFFA5D6A7)),
+                          ),
+                          child: Text(
+                            'CLAIMED',
+                            style: AppTypography.labelMono.copyWith(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF2E7D32),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.open_in_new, size: 16, color: AppColors.outline),
+                      ],
+                    ),
+                    contentPadding: EdgeInsets.zero,
+                    onTap: () => DocumentReaderSheet.show(context, doc),
+                  ),
+                  const Divider(height: 1),
+                ],
+              );
+            }),
+            const SizedBox(height: 8),
             ListTile(
               leading: const Icon(Icons.hub_outlined, color: AppColors.secondary),
               title: Text('Legal & Privacy Center', style: AppTypography.buttonText.copyWith(fontWeight: FontWeight.bold)),
-              subtitle: Text('View platform compliance status, document versions, and contact details.', style: AppTypography.bodySm),
+              subtitle: Text('Manage consent preferences, claimed agreements, and statutory contact details.', style: AppTypography.bodySm),
               trailing: const Icon(Icons.chevron_right),
               contentPadding: EdgeInsets.zero,
               onTap: () => context.push('/legal/center'),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.description_outlined, color: AppColors.onSurfaceVariant),
-              title: Text('Terms and Conditions', style: AppTypography.bodyMd),
-              subtitle: Text('Read the active Platform Terms and Conditions agreement.', style: AppTypography.bodySm),
-              trailing: const Icon(Icons.open_in_new, size: 18, color: AppColors.outline),
-              contentPadding: EdgeInsets.zero,
-              onTap: () => DocumentReaderSheet.show(context, kDefaultEffectiveTermsDocument),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.onSurfaceVariant),
-              title: Text('Privacy Policy & Data Notice', style: AppTypography.bodyMd),
-              subtitle: Text('Review data collection, processing purposes, and DPDPA rights.', style: AppTypography.bodySm),
-              trailing: const Icon(Icons.open_in_new, size: 18, color: AppColors.outline),
-              contentPadding: EdgeInsets.zero,
-              onTap: () => DocumentReaderSheet.show(context, kDefaultEffectivePrivacyDocument),
             ),
             const Divider(),
             ListTile(

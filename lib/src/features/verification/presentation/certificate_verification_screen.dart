@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/certificate_action_buttons.dart';
+import '../domain/certificate_links.dart';
 import '../domain/certificate_verification_result.dart';
 import '../providers/certificate_verification_providers.dart';
 
@@ -264,6 +266,18 @@ class _CertificateVerificationScreenState
     final formattedDate = issuedAt != null
         ? "${issuedAt.day}/${issuedAt.month}/${issuedAt.year}"
         : '';
+    final credId = (credentialData['id'] ?? _activeToken).toString();
+    final credTitle = (credentialData['title'] ?? 'Archi Draft Certification').toString();
+    final verifyUrl = buildPublicVerificationUrl(
+      credentialId: credId,
+      verificationToken: _activeToken != credId ? _activeToken : null,
+    );
+    final linkedInUrl = buildLinkedInAddCertificationUrl(
+      certificateName: credTitle,
+      credentialId: credId,
+      issuedAt: issuedAt,
+      verificationToken: _activeToken != credId ? _activeToken : null,
+    );
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 500),
@@ -303,7 +317,12 @@ class _CertificateVerificationScreenState
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.onSurfaceVariant, fontStyle: FontStyle.italic),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+          CertificateExternalActions(
+            verifyUrl: verifyUrl,
+            linkedInUrl: linkedInUrl,
+          ),
+          const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: () => _handleBack(context),
             icon: Icon(_canPop(context) ? Icons.arrow_back : Icons.home, size: 18),

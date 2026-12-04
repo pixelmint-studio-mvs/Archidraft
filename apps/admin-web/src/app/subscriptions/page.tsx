@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminShell } from '@/components/layout/AdminShell';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -121,11 +121,17 @@ export default function SubscriptionsPaymentsPage() {
     setTimeout(() => setToast(null), 5000);
   };
 
+  const loadInFlightRef = useRef(false);
+
   const loadAllData = useCallback(
-    async (manual = false) => {
-      if (manual) setRefreshing(true);
-      else setLoading(true);
-      setError(null);
+    async (manual = false, silent = false) => {
+      if (loadInFlightRef.current) return;
+      loadInFlightRef.current = true;
+      if (!silent) {
+        if (manual) setRefreshing(true);
+        else setLoading(true);
+        setError(null);
+      }
 
       try {
         const [ov, subs, txs, recon, logs] = await Promise.all([
@@ -153,18 +159,26 @@ export default function SubscriptionsPaymentsPage() {
             draughtsmanAmountPaise: ov.portalSettings.draughtsmanAmountPaise ?? 100000,
           };
           setPortalSettings(s);
-          setStudentAmountInput(String(s.studentAmountInr));
-          setDraughtsmanAmountInput(String(s.draughtsmanAmountInr));
+          if (!silent) {
+            setStudentAmountInput(String(s.studentAmountInr));
+            setDraughtsmanAmountInput(String(s.draughtsmanAmountInr));
+          }
         }
         setSubscriptions(subs.subscriptions || []);
         setTransactions(txs.transactions || []);
         setReconciliation(recon.report);
         setAuditLogs(logs.logs || []);
+        setError(null);
       } catch (err: any) {
-        setError(err?.message || 'Failed to load payment & subscription governance console.');
+        if (!silent) {
+          setError(err?.message || 'Failed to load payment & subscription governance console.');
+        }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        loadInFlightRef.current = false;
+        if (!silent) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [subRoleFilter, subStatusFilter, subSearch, txRoleFilter, txStatusFilter, txSearch]
@@ -172,6 +186,23 @@ export default function SubscriptionsPaymentsPage() {
 
   useEffect(() => {
     loadAllData();
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadAllData(false, true);
+      }
+    }, 12_000);
+    const onFocusOrVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadAllData(false, true);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
   }, [loadAllData]);
 
   const openManageDrawer = async (sub: AdminSubscriptionRecord) => {

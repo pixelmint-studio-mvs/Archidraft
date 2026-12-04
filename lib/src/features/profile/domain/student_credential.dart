@@ -1,3 +1,5 @@
+import '../../verification/domain/certificate_links.dart';
+
 class StudentCredential {
   final String id;
   final String type;
@@ -24,9 +26,35 @@ class StudentCredential {
   });
 
   bool get isLessonCompletion => type == 'LESSON_COMPLETION';
-  bool get isModuleCertification => type == 'MODULE_CERTIFICATION';
-  String get displayTitle => lessonTitle ?? title;
-  String get publicVerificationUrl => 'https://www.draughtsmanstudio.com/verify?id=$id${verificationToken != null ? '&token=$verificationToken' : ''}';
+  bool get isModuleCertification =>
+      type == 'MODULE_CERTIFICATION' || type == 'MODULE_COMPLETION';
+
+  String get displayTitle {
+    if (lessonTitle != null && lessonTitle!.isNotEmpty) {
+      return lessonTitle!;
+    }
+    if (isModuleCertification && moduleTitle != null && moduleTitle!.isNotEmpty) {
+      return '$moduleTitle — $title';
+    }
+    return title;
+  }
+
+  String get verificationLookupId =>
+      (verificationToken != null && verificationToken!.trim().isNotEmpty)
+          ? verificationToken!.trim()
+          : id;
+
+  String get publicVerificationUrl => buildPublicVerificationUrl(
+        credentialId: id,
+        verificationToken: verificationToken,
+      );
+
+  String get linkedInAddUrl => buildLinkedInAddCertificationUrl(
+        certificateName: displayTitle,
+        credentialId: id,
+        issuedAt: issuedAt,
+        verificationToken: verificationToken,
+      );
 
   factory StudentCredential.fromJson(Map<String, dynamic> json) {
     return StudentCredential(

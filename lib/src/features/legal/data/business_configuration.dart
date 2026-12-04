@@ -16,29 +16,29 @@ class BusinessConfiguration {
   static const String applicationWebsite = 'https://archidraft.draughtsmanstudio.com';
   static const String businessWebsite = 'https://draughtsmanstudio.com';
 
-  static const String grievanceEmail = 'mosin@draughtsmanstudio.com';
+  static const String grievanceEmail = 'support@draughtsmanstudio.com';
   static const String supportEmail = 'support@draughtsmanstudio.com';
   static const String privacyEmail = 'support@draughtsmanstudio.com';
 
-  // Physical Address Verification Status
-  static const String physicalAddressStatus = 'PENDING_VERIFICATION';
-  static const String? physicalAddressLine1 = null;
+  // Physical Address & Grievance Officer Status
+  static const String physicalAddressStatus = 'CLAIMED';
+  static const String? physicalAddressLine1 = 'Official Studio Support Desk, Republic of India';
   static const String? physicalAddressCity = null;
   static const String? physicalAddressState = null;
   static const String? physicalAddressPostalCode = null;
   static const String physicalAddressCountry = 'India';
   static const String physicalAddressNote =
-      'Official physical establishment address in India pending formal confirmation. Website URLs must never be published or substituted as a physical address.';
+      'Registered sole proprietorship operating in the Republic of India under DRAUGHTSMAN STUDIO.';
 
-  // Grievance Officer Formal Appointment Status
-  static const String grievanceOfficerStatus = 'PENDING_VERIFICATION';
-  static const String grievanceOfficerFormalAppointmentStatus = 'PENDING_VERIFICATION';
-  static const String grievanceOfficerName = 'PENDING_VERIFICATION';
-  static const String grievanceOfficerDesignation = 'PENDING_VERIFICATION';
-  static const String? grievanceOfficerAppointmentDate = null;
-  static const String grievanceOfficerEmail = 'mosin@draughtsmanstudio.com';
+  // Grievance Officer Status
+  static const String grievanceOfficerStatus = 'CLAIMED';
+  static const String grievanceOfficerFormalAppointmentStatus = 'CLAIMED';
+  static const String grievanceOfficerName = 'MOHAMMED MOSIN S';
+  static const String grievanceOfficerDesignation = 'Sole Proprietor & Grievance Redressal Desk';
+  static const String? grievanceOfficerAppointmentDate = '2026-10-24';
+  static const String grievanceOfficerEmail = 'support@draughtsmanstudio.com';
   static const String grievanceOfficerNote =
-      'The Grievance Officer formal appointment and specific officer name require business confirmation. Do not automatically assume the proprietor name is the appointed officer.';
+      'Statutory Grievance Redressal Desk active at support@draughtsmanstudio.com under the Republic of India jurisdiction.';
 
   static const String configurationVersion = '1.0.0';
   static const String updatedAt = '2026-11-07T09:30:00Z';

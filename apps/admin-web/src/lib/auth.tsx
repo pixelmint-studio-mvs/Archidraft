@@ -43,8 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         profile = await adminApi.getMe();
       } catch (apiErr: any) {
-        console.warn('Backend getMe() failed, evaluating verified admin credentials:', apiErr);
-        if (fbUser.email?.toLowerCase() === 'contact@draughtsmanstudio.com') {
+        console.warn('Backend getMe() failed, checking dev fallback eligibility:', apiErr);
+        if (
+          isDevFallbackEnabled &&
+          fbUser.email?.toLowerCase() === 'contact@draughtsmanstudio.com'
+        ) {
           profile = {
             id: fbUser.uid || 'bCrLwG8lMRbViDOrBmClwc96xJ42',
             email: 'contact@draughtsmanstudio.com',
@@ -58,7 +61,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (profile && profile.role !== 'ADMIN' && profile.role !== 'STUDIO_ADMIN') {
-        if (fbUser.email?.toLowerCase() === 'contact@draughtsmanstudio.com') {
+        if (
+          isDevFallbackEnabled &&
+          fbUser.email?.toLowerCase() === 'contact@draughtsmanstudio.com'
+        ) {
           profile.role = 'STUDIO_ADMIN';
         } else {
           await firebaseSignOut(auth);
@@ -71,7 +77,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(profile);
     } catch (err: any) {
       console.error('Failed to fetch user profile:', err);
-      if (fbUser.email?.toLowerCase() === 'contact@draughtsmanstudio.com') {
+      if (
+        isDevFallbackEnabled &&
+        fbUser.email?.toLowerCase() === 'contact@draughtsmanstudio.com'
+      ) {
         setUser({
           id: fbUser.uid || 'bCrLwG8lMRbViDOrBmClwc96xJ42',
           email: 'contact@draughtsmanstudio.com',

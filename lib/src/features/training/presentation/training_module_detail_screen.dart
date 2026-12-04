@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/certificate_action_buttons.dart';
+import '../../profile/domain/student_credential.dart';
+import '../../profile/providers/credentials_providers.dart';
 import '../../projects/domain/project.dart';
 import '../../projects/domain/project_status.dart';
 import '../../projects/presentation/student/widgets/evaluation_card.dart';
@@ -28,6 +31,7 @@ class TrainingModuleDetailScreen extends ConsumerStatefulWidget {
 
 class _TrainingModuleDetailScreenState extends ConsumerState<TrainingModuleDetailScreen> {
   bool _isAccepting = false;
+  bool _isGeneratingModuleCert = false;
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +113,7 @@ class _TrainingModuleDetailScreenState extends ConsumerState<TrainingModuleDetai
               children: [
                 _buildHeroCard(module, linkedProject),
                 const SizedBox(height: AppSpacing.lg),
+                _buildModuleCertificateBanner(module),
                 _buildLessonsList(module),
                 if (linkedProject != null) ...[
                   const SizedBox(height: AppSpacing.xl),
@@ -124,6 +129,111 @@ class _TrainingModuleDetailScreenState extends ConsumerState<TrainingModuleDetai
         },
       ),
     );
+  }
+
+  Widget _buildModuleCertificateBanner(TrainingModule module) {
+    final credentials = ref.watch(studentCredentialsProvider).value ?? const [];
+    final moduleCred = credentials
+        .where((c) => c.referenceId == module.id && c.isModuleCertification)
+        .firstOrNull;
+    if (moduleCred == null) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
+        border: Border.all(color: AppColors.success.withValues(alpha: 0.4), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.workspace_premium, color: AppColors.success, size: 24),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'MODULE COMPLETION CERTIFICATE',
+                      style: AppTypography.labelMono.copyWith(
+                        color: AppColors.success,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                      ),
+                    ),
+                    Text(
+                      moduleCred.displayTitle,
+                      style: AppTypography.headlineSmMobile,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: _isGeneratingModuleCert
+                ? null
+                : () => _handleModuleCertificate(moduleCred),
+            icon: Icon(
+              moduleCred.certificateObjectKey != null
+                  ? Icons.download
+                  : Icons.picture_as_pdf,
+            ),
+            label: Text(
+              moduleCred.certificateObjectKey != null
+                  ? 'Download Certificate PDF'
+                  : 'Generate Certificate PDF',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          CertificateExternalActions(
+            verifyUrl: moduleCred.publicVerificationUrl,
+            linkedInUrl: moduleCred.linkedInAddUrl,
+            onVerifyInApp: () => context.push('/verify/${moduleCred.verificationLookupId}'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleModuleCertificate(StudentCredential credential) async {
+    setState(() => _isGeneratingModuleCert = true);
+    try {
+      final repository = ref.read(credentialsRepositoryProvider);
+      if (credential.certificateObjectKey == null) {
+        await repository.generateCertificate(credential.id);
+        ref.invalidate(studentCredentialsProvider);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Module certificate generated!')),
+          );
+        }
+      } else {
+        await repository.downloadCertificate(
+          credential.id,
+          'Certificate_${credential.id}.pdf',
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Certificate downloaded')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isGeneratingModuleCert = false);
+    }
   }
 
   Widget _buildHeroCard(TrainingModule module, Project? linkedProject) {

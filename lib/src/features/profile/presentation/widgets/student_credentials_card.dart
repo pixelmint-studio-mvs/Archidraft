@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/certificate_action_buttons.dart';
 import '../../providers/credentials_providers.dart';
 import '../../domain/student_credential.dart';
 
@@ -136,17 +136,9 @@ class _StudentCredentialsCardState extends ConsumerState<StudentCredentialsCard>
                   credential: cred,
                   isProcessing: _isProcessing[cred.id] ?? false,
                   onAction: () => _handleGenerateOrDownload(cred),
-                  onVerify: cred.verificationToken != null 
-                    ? () {
-                        final verifyUrl = cred.publicVerificationUrl;
-                        context.push('/verify/${cred.verificationToken}');
-                        
-                        Clipboard.setData(ClipboardData(text: verifyUrl));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Verification link copied to clipboard')),
-                        );
-                      }
-                    : null,
+                  onVerifyInApp: () {
+                    context.push('/verify/${cred.verificationLookupId}');
+                  },
                 )),
           ],
         );
@@ -159,13 +151,13 @@ class _CredentialItem extends StatelessWidget {
   final StudentCredential credential;
   final bool isProcessing;
   final VoidCallback onAction;
-  final VoidCallback? onVerify;
+  final VoidCallback? onVerifyInApp;
 
   const _CredentialItem({
     required this.credential,
     required this.isProcessing,
     required this.onAction,
-    this.onVerify,
+    this.onVerifyInApp,
   });
 
   @override
@@ -260,35 +252,32 @@ class _CredentialItem extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Align(
-            alignment: Alignment.centerRight,
-            child: isProcessing
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (onVerify != null)
-                        TextButton.icon(
-                          onPressed: onVerify,
-                          icon: const Icon(Icons.qr_code, size: 16),
-                          label: const Text('Verify'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                          ),
-                        ),
-                      const SizedBox(width: 4),
-                      OutlinedButton.icon(
-                        onPressed: onAction,
-                        icon: Icon(hasCert ? Icons.download : Icons.picture_as_pdf),
-                        label: Text(hasCert ? 'Download Certificate' : 'Generate Certificate'),
-                      ),
-                    ],
-                  ),
-          ),
+          if (isProcessing)
+            const Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onAction,
+                  icon: Icon(hasCert ? Icons.download : Icons.picture_as_pdf),
+                  label: Text(hasCert ? 'Download Certificate PDF' : 'Generate Certificate PDF'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                CertificateExternalActions(
+                  verifyUrl: credential.publicVerificationUrl,
+                  linkedInUrl: credential.linkedInAddUrl,
+                  onVerifyInApp: onVerifyInApp,
+                ),
+              ],
+            ),
         ],
       ),
     );

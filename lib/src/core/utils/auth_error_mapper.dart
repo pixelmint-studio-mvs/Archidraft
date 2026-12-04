@@ -30,6 +30,8 @@ class AuthErrorMapper {
       // Registration errors
       case 'email-already-in-use':
         return 'An account with this email already exists. Please log in or use a different email.';
+      case 'registration-email-in-use':
+        return 'This email already has an existing login with a different password (for example from an earlier attempt). Use your original password, reset it on Sign In -> Forgot Password, or register with a new email.';
       case 'weak-password':
         return 'Password is too weak. Please use at least 8 characters with uppercase, lowercase, and a number.';
       case 'invalid-email':

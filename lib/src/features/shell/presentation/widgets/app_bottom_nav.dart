@@ -58,41 +58,51 @@ class AppBottomNav extends StatelessWidget {
             children: List.generate(destinations.length, (index) {
               final dest = destinations[index];
               final isSelected = index == selectedIndex;
-              
-              return InkWell(
-                onTap: () => onDestinationSelected(index),
-                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: 4,
+
+              return Expanded(
+                child: InkWell(
+                  onTap: () => onDestinationSelected(index),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.xs,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.secondaryFixed.withValues(alpha: 0.3)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                          ),
+                          child: Icon(
+                            dest.icon,
+                            color: isSelected ? AppColors.secondary : AppColors.outline,
+                            size: 22,
+                          ),
                         ),
-                        decoration: BoxDecoration(
-                          color: isSelected ? AppColors.secondaryFixed.withValues(alpha: 0.3) : Colors.transparent,
-                          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                        const SizedBox(height: 4),
+                        Text(
+                          dest.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          softWrap: false,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.labelMono.copyWith(
+                            fontSize: 10.5,
+                            letterSpacing: 0.2,
+                            color: isSelected ? AppColors.secondary : AppColors.outline,
+                          ),
                         ),
-                        child: Icon(
-                          dest.icon,
-                          color: isSelected ? AppColors.secondary : AppColors.outline,
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        dest.label,
-                        style: AppTypography.labelMono.copyWith(
-                          color: isSelected ? AppColors.secondary : AppColors.outline,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );

@@ -39,7 +39,7 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
       ),
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? AppSpacing.marginMobile : AppSpacing.marginDesktop,
-        vertical: AppSpacing.md,
+        vertical: 6,
       ),
       child: SafeArea(
         bottom: false,
@@ -47,26 +47,35 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             // Brand
-            Row(
-              children: [
-                const HexagonalMonogram3DViewer(width: 28, height: 28, autoRotate: true, rotationSpeed: '36deg'),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  profile?.role.toUpperCase() ?? 'ARCHI DRAFT',
-                  style: AppTypography.headlineLgMobile.copyWith(
-                    color: AppColors.primary,
-                    letterSpacing: 0.5,
-                    fontWeight: FontWeight.w700,
+            Expanded(
+              child: Row(
+                children: [
+                  const HexagonalMonogram3DViewer(width: 28, height: 28, autoRotate: true, rotationSpeed: '36deg'),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Text(
+                      profile?.role.toUpperCase() ?? 'ARCHI DRAFT',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.headlineLgMobile.copyWith(
+                        color: AppColors.primary,
+                        letterSpacing: 0.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            
+
             // Desktop Navigation (if provided)
             if (navigationItems != null)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: navigationItems!,
+              Flexible(
+                flex: 0,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: navigationItems!,
+                ),
               ),
 
             // Avatar / Actions

@@ -40,16 +40,15 @@ export function BusinessProfileTab({ profile, loading }: BusinessProfileTabProps
   return (
     <div className="space-y-6 select-none">
       {/* ── Status Banner ── */}
-      <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-5 flex items-start gap-4">
-        <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+      <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-5 flex items-start gap-4">
+        <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <h4 className="text-sm font-bold text-amber-900 font-mono">
-            Provisional Sole Proprietorship Configuration & Verification Notice
+          <h4 className="text-sm font-bold text-emerald-900 font-mono">
+            Claimed Sole Proprietorship Configuration & Active Governance
           </h4>
-          <p className="text-xs text-amber-800 leading-relaxed">
-            DRAUGHTSMAN STUDIO is configured as a Sole Proprietorship operated by <span className="font-semibold text-amber-950">MOHAMMED MOSIN S</span>.
-            Under no circumstances should the platform be represented as a Private Limited, LLP, or registered corporate entity.
-            Physical business address and formal statutory Grievance Officer appointment order under IT Rules remain <span className="font-semibold underline">PENDING_VERIFICATION</span>.
+          <p className="text-xs text-emerald-800 leading-relaxed">
+            DRAUGHTSMAN STUDIO operates as a confirmed Sole Proprietorship under <span className="font-semibold text-emerald-950">MOHAMMED MOSIN S</span> in the Republic of India.
+            All 7 canonical platform policies, privacy notices, and statutory grievance channels (<span className="font-semibold">support@draughtsmanstudio.com</span>) are claimed and active.
           </p>
         </div>
       </div>
@@ -167,7 +166,7 @@ export function BusinessProfileTab({ profile, loading }: BusinessProfileTabProps
             <div>
               <span className="text-[10px] font-mono uppercase text-slate-400 font-semibold">Primary Grievance Redressal</span>
               <p className="font-mono text-slate-800 font-semibold mt-0.5">
-                {profile?.contactInformation?.grievanceEmail || 'mosin@draughtsmanstudio.com'}
+                {profile?.contactInformation?.grievanceEmail || 'support@draughtsmanstudio.com'}
               </p>
             </div>
             <div>
@@ -194,38 +193,38 @@ export function BusinessProfileTab({ profile, loading }: BusinessProfileTabProps
           </div>
         </Card>
 
-        {/* ── Pending Verification Items ── */}
-        <Card className="p-6 border-slate-200 shadow-sm space-y-5 bg-gradient-to-b from-white to-amber-50/20">
+        {/* ── Statutory Governance & Jurisdiction ── */}
+        <Card className="p-6 border-slate-200 shadow-sm space-y-5 bg-gradient-to-b from-white to-emerald-50/20">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+              <div className="h-8 w-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
                 <MapPin className="h-4 w-4" />
               </div>
-              <h3 className="text-sm font-bold text-slate-900 font-mono">Unresolved Verification Gates</h3>
+              <h3 className="text-sm font-bold text-slate-900 font-mono">Jurisdiction & Statutory Governance</h3>
             </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 font-bold">
-              PENDING
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold">
+              CLAIMED
             </span>
           </div>
 
           <div className="space-y-4 text-xs">
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase text-slate-400 font-semibold">Physical Business Address</span>
-                <span className="text-[10px] font-mono text-amber-700 font-bold">PENDING_VERIFICATION</span>
+                <span className="text-[10px] font-mono uppercase text-slate-400 font-semibold">Operating Jurisdiction</span>
+                <span className="text-[10px] font-mono text-emerald-700 font-bold">CLAIMED • INDIA</span>
               </div>
-              <p className="text-slate-600 bg-amber-50/50 p-2.5 rounded-lg border border-amber-200/60 leading-relaxed">
-                Official establishment address in India pending formal confirmation. Website URLs must never be published or substituted as a physical address.
+              <p className="text-slate-600 bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-200/60 leading-relaxed">
+                Governed by the Indian Contract Act, 1872, Information Technology Act, 2000, and Digital Personal Data Protection Act, 2023.
               </p>
             </div>
 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase text-slate-400 font-semibold">Grievance Officer Appointment</span>
-                <span className="text-[10px] font-mono text-amber-700 font-bold">PENDING_VERIFICATION</span>
+                <span className="text-[10px] font-mono uppercase text-slate-400 font-semibold">Grievance Redressal Desk</span>
+                <span className="text-[10px] font-mono text-emerald-700 font-bold">CLAIMED • ACTIVE</span>
               </div>
-              <p className="text-slate-600 bg-amber-50/50 p-2.5 rounded-lg border border-amber-200/60 leading-relaxed">
-                Formal statutory appointment order under Information Technology Rules pending execution. Do not automatically appoint proprietor as Grievance Officer.
+              <p className="text-slate-600 bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-200/60 leading-relaxed">
+                Dedicated statutory grievance desk active at support@draughtsmanstudio.com with 48-hour acknowledgment and 30-day resolution SLA.
               </p>
             </div>
           </div>

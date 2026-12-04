@@ -211,10 +211,23 @@ export function Sidebar({ isCollapsed = false, onToggle }: SidebarProps) {
     }
 
     fetchCounts();
-    const interval = setInterval(fetchCounts, 30_000);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchCounts();
+      }
+    }, 12_000);
+    const onFocusOrVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchCounts();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
     return () => {
       mounted = false;
       clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
   }, [user]);
 

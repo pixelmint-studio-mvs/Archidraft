@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:archi_draft/src/features/verification/domain/certificate_links.dart';
 import 'package:archi_draft/src/features/verification/domain/certificate_verification_result.dart';
 import 'package:archi_draft/src/features/verification/presentation/certificate_verification_screen.dart';
 import 'package:archi_draft/src/features/verification/providers/certificate_verification_providers.dart';
@@ -190,5 +191,64 @@ void main() {
     expect(find.text('Violated terms of accreditation'), findsOneWidget);
     expect(find.text('Revoked Student'), findsOneWidget);
     expect(find.byIcon(Icons.gpp_bad_rounded), findsOneWidget);
+  });
+
+  test('buildPublicVerificationUrl and buildLinkedInAddCertificationUrl build valid URLs', () {
+    final verifyUrl = buildPublicVerificationUrl(
+      credentialId: 'DS-AD-MOD-9911',
+      verificationToken: 'tok123abc',
+    );
+    expect(
+      verifyUrl,
+      'https://www.draughtsmanstudio.com/verify?id=DS-AD-MOD-9911&token=tok123abc',
+    );
+
+    final linkedInUrl = buildLinkedInAddCertificationUrl(
+      certificateName: 'Architectural AutoCAD Essentials',
+      credentialId: 'DS-AD-MOD-9911',
+      issuedAt: DateTime(2026, 12, 4),
+      verificationToken: 'tok123abc',
+    );
+    final parsed = Uri.parse(linkedInUrl);
+    expect(parsed.host, 'www.linkedin.com');
+    expect(parsed.path, '/profile/add');
+    expect(parsed.queryParameters['startTask'], 'CERTIFICATION_NAME');
+    expect(parsed.queryParameters['name'], 'Architectural AutoCAD Essentials');
+    expect(parsed.queryParameters['organizationName'], 'Draughtsman Studio');
+    expect(parsed.queryParameters['certId'], 'DS-AD-MOD-9911');
+    expect(parsed.queryParameters['certUrl'], verifyUrl);
+    expect(parsed.queryParameters['issueYear'], '2026');
+    expect(parsed.queryParameters['issueMonth'], '12');
+  });
+
+  testWidgets('Valid verification screen renders Verify on Website and Add to LinkedIn buttons',
+      (WidgetTester tester) async {
+    final validData = {
+      'id': 'DS-AD-MOD-5522',
+      'title': 'Module Certification',
+      'moduleTitle': 'Commercial CAD Drafting',
+      'recipientName': 'Jane Architect',
+      'issuedAt': '2026-11-15T10:00:00.000Z',
+      'type': 'MODULE_COMPLETION',
+      'verificationToken': 'verifytoken5522',
+    };
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          certificateVerificationProvider('verifytoken5522').overrideWith(
+            (ref) => CertificateVerificationResult.valid(validData),
+          ),
+        ],
+        child: const MaterialApp(
+          home: CertificateVerificationScreen(token: 'verifytoken5522'),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Verify on Website'), findsOneWidget);
+    expect(find.text('Add to LinkedIn'), findsOneWidget);
   });
 }

@@ -1,0 +1,20 @@
+ARCHI DRAFT — END-USER SOFTWARE LICENSE AGREEMENT
+Version 1.1.0 | Official Windows Desktop Edition
+
+Publisher: DRAUGHTSMAN STUDIO (Sole Proprietorship operated by MOHAMMED MOSIN S)
+Official Portal: https://archidraft.draughtsmanstudio.com
+Support & Grievance Contact: support@draughtsmanstudio.com
+Jurisdiction: Republic of India
+
+1. GRANT OF LICENSE
+DRAUGHTSMAN STUDIO grants you a revocable, non-exclusive, non-transferable license to install and use the ARCHI DRAFT desktop application on Microsoft Windows (64-bit) solely for authorized architectural workflow coordination, CAD/PDF drawing review, and vocational training on the Archi Draft platform.
+
+2. INSTALLATION & SECURITY PRIVACY
+- Standard Per-User Installation: This installer installs into your personal Windows user profile (%LocalAppData%\Programs\ARCHI DRAFT) without requiring Administrator privileges or modifying Windows system files.
+- Integrity Protection: Application code is packaged inside an integrity-validated archive (ASAR) with OS-encrypted session cookies.
+- Safe Uninstallation: You may uninstall ARCHI DRAFT cleanly at any time from Windows Settings > Installed Apps.
+
+3. INTELLECTUAL PROPERTY & PLATFORM POLICIES
+All platform usage is governed by the active Archi Draft Terms and Conditions, Privacy Policy (DPDP Act, 2023), Pixmint Bot & AI Usage Disclaimer, Architectural & Engineering Disclaimer, CAD Ownership Framework, Revision Policy, and Cancellation & Refund Policy.
+
+Copyright (c) 2026 Draughtsman Studio (MOHAMMED MOSIN S). All rights reserved.

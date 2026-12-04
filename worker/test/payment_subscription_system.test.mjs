@@ -105,7 +105,21 @@ function createIsolatedPaymentDb() {
   const storageMap = new Map();
   const storage = {
     async put(key, body, options) {
-      const buf = body instanceof Uint8Array || Buffer.isBuffer(body) ? Buffer.from(body) : Buffer.from(String(body));
+      let buf;
+      if (body instanceof Uint8Array || Buffer.isBuffer(body)) {
+        buf = Buffer.from(body);
+      } else if (body && typeof body.getReader === 'function') {
+        const reader = body.getReader();
+        const chunks = [];
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(Buffer.from(value));
+        }
+        buf = Buffer.concat(chunks);
+      } else {
+        buf = Buffer.from(String(body));
+      }
       storageMap.set(key, { body: buf, size: buf.length, httpMetadata: options?.httpMetadata || {} });
       return { size: buf.length };
     },
@@ -215,7 +229,10 @@ async function apiReq(env, urlPath, options = {}) {
   if (options.token !== null && !headers.Authorization) {
     headers.Authorization = `Bearer mock-token:${options.token || 'admin-pay'}`;
   }
-  const hasJsonBody = options.body !== undefined && typeof options.body !== 'string';
+  const hasJsonBody =
+    options.body !== undefined &&
+    typeof options.body !== 'string' &&
+    !(options.body instanceof Uint8Array);
   if (hasJsonBody && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
@@ -1476,5 +1493,194 @@ test('ARCHI DRAFT Payment, Pre-Registration & Annual Subscription System', async
     assert.equal(liveOrderJson.checkout.keyId, livePublicKeyId);
     assert.equal(JSON.stringify(liveOrderJson).includes(liveSecret), false);
     assert.equal(JSON.stringify(liveOrderJson).includes(liveWebhookSecret), false);
+  });
+
+  await t.test('14. Security hardening: HTTP security headers present and payment endpoints enforce per-user rate limit', async () => {
+    const uid = 'stu-rate-limit-guard';
+    rawDb.exec(`
+      INSERT INTO users (id, email, name, role, status, verification_status)
+      VALUES ('${uid}', 'ratelimit.stu@edu.in', 'RateLimit Student', 'STUDENT', 'ACTIVE', 'APPROVED');
+    `);
+    grantTermsConsent(rawDb, uid);
+
+    const hdrRes = await apiReq(env, '/api/payments/plans', { token: null });
+    assert.equal(hdrRes.status, 200);
+    assert.equal(hdrRes.headers.get('X-Content-Type-Options'), 'nosniff');
+    assert.equal(hdrRes.headers.get('X-Frame-Options'), 'DENY');
+    assert.equal(hdrRes.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
+    assert.equal(hdrRes.headers.get('Permissions-Policy'), 'geolocation=(), camera=(), microphone=()');
+
+    const rlEnv = {
+      ...env,
+      __enableRateLimitInTest: true,
+    };
+
+    for (let i = 0; i < 30; i += 1) {
+      const okRes = await apiReq(rlEnv, '/api/payments/orders', {
+        method: 'POST',
+        token: uid,
+        body: { purpose: 'RENEWAL' },
+      });
+      assert.equal(okRes.status, 200, `Request ${i + 1}/30 should succeed before rate limit kicks in`);
+    }
+
+    const blockedRes = await apiReq(rlEnv, '/api/payments/orders', {
+      method: 'POST',
+      token: uid,
+      body: { purpose: 'RENEWAL' },
+    });
+    assert.equal(blockedRes.status, 429);
+    assert.ok(Number(blockedRes.headers.get('Retry-After')) >= 1);
+    const blockedJson = await blockedRes.json();
+    assert.equal(blockedJson.code, 'RATE_LIMIT_EXCEEDED');
+  });
+
+  await t.test('15. Staged pre-payment registration auto-queues into Admin Console on webhook capture and blocks duplicate approved emails', async () => {
+    // 15A. Approved account cannot accidentally create a duplicate REGISTRATION payment intent
+    const dupRes = await apiReq(env, '/api/registration/intents', {
+      method: 'POST',
+      token: 'stu-rate-limit-guard',
+      body: {
+        role: 'STUDENT',
+        email: 'ratelimit.stu@edu.in',
+        name: 'Already Approved Student',
+      },
+    });
+    assert.equal(dupRes.status, 409);
+    assert.equal((await dupRes.json()).code, 'ACCOUNT_ALREADY_REGISTERED');
+
+    // 15B. Brand-new student uploads proof BEFORE checkout, stages intent, and Razorpay webhook captures payment
+    const newUid = 'stu-staged-webhook-01';
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34]);
+    const proofRes = await apiReq(env, '/api/registration/proof', {
+      method: 'POST',
+      token: newUid,
+      headers: {
+        'X-File-Name': 'new_student_id.pdf',
+        'Content-Type': 'application/pdf',
+        'Content-Length': String(pdfBytes.length),
+      },
+      body: pdfBytes,
+    });
+    assert.equal(proofRes.status, 200);
+    const proofJson = await proofRes.json();
+
+    const stagedIntentRes = await apiReq(env, '/api/registration/intents', {
+      method: 'POST',
+      token: newUid,
+      body: {
+        role: 'STUDENT',
+        name: 'Zaid New Student',
+        email: 'zaid.new@college.edu',
+        mobile: '+919988776655',
+        proof_file_id: proofJson.file_id,
+        proof_file_name: proofJson.file_name,
+        proof_file_size: proofJson.file_size,
+        proof_content_type: proofJson.content_type,
+        proof_object_key: proofJson.object_key,
+        proof_document_type: 'STUDENT_ID',
+      },
+    });
+    assert.equal(stagedIntentRes.status, 200);
+    const { intent: stagedIntent, intentToken: stagedToken } = await stagedIntentRes.json();
+
+    const orderRes = await apiReq(env, '/api/payments/orders', {
+      method: 'POST',
+      token: newUid,
+      body: {
+        purpose: 'REGISTRATION',
+        role: 'STUDENT',
+        registrationIntentId: stagedIntent.id,
+        intentToken: stagedToken,
+      },
+    });
+    assert.equal(orderRes.status, 200);
+    const { order: stagedOrder } = await orderRes.json();
+
+    // Simulate mobile UPI QR payment captured ONLY via Razorpay webhook (browser closed before /verify or /submit)
+    const whPaymentId = 'pay_staged_wh_001';
+    razorpayPayments.set(whPaymentId, {
+      id: whPaymentId,
+      order_id: stagedOrder.providerOrderId,
+      amount: stagedOrder.amountPaise,
+      currency: 'INR',
+      status: 'captured',
+      captured: true,
+      created_at: Math.floor(Date.now() / 1000),
+    });
+
+    const whPayload = JSON.stringify({
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: whPaymentId,
+            order_id: stagedOrder.providerOrderId,
+            amount: stagedOrder.amountPaise,
+            currency: 'INR',
+            status: 'captured',
+            created_at: Math.floor(Date.now() / 1000),
+          },
+        },
+      },
+    });
+    const whRes = await apiReq(env, '/api/webhooks/razorpay', {
+      method: 'POST',
+      token: null,
+      headers: {
+        'X-Razorpay-Signature': signWebhook(whPayload),
+        'X-Razorpay-Event-Id': 'evt_staged_wh_001',
+      },
+      body: whPayload,
+    });
+    assert.equal(whRes.status, 200);
+
+    // Immediately verify Admin Console Registrations queue has the new student PENDING with verified payment!
+    const adminRegsRes = await apiReq(env, '/api/admin/registrations?status=PENDING', {
+      token: 'admin-pay',
+    });
+    assert.equal(adminRegsRes.status, 200);
+    const adminRegs = await adminRegsRes.json();
+    const queuedStu = adminRegs.find((r) => r.email === 'zaid.new@college.edu');
+    assert.ok(queuedStu, 'New student must immediately appear in Admin Console Pending Review queue upon webhook capture');
+    assert.equal(queuedStu.status, 'PENDING');
+    assert.equal(queuedStu.payment_verified, true);
+    assert.equal(queuedStu.file_name, 'new_student_id.pdf');
+    assert.ok(queuedStu.identification_number?.startsWith('ST_'));
+
+    // Also verify Subscriptions registry immediately shows the user's name & email (not null)
+    const subsRes = await apiReq(env, '/api/admin/payments/subscriptions?search=zaid.new@college.edu', {
+      token: 'admin-pay',
+    });
+    assert.equal(subsRes.status, 200);
+    const subsJson = await subsRes.json();
+    assert.equal(subsJson.subscriptions.length, 1);
+    assert.equal(subsJson.subscriptions[0].user_email, 'zaid.new@college.edu');
+    assert.equal(subsJson.subscriptions[0].verification_status, 'PENDING');
+
+    // Subsequent browser /api/registration/submit call is 100% idempotent (no duplicate queue row)
+    const idempSubmit = await apiReq(env, '/api/registration/submit', {
+      method: 'POST',
+      token: newUid,
+      body: {
+        name: 'Zaid New Student',
+        email: 'zaid.new@college.edu',
+        role: 'STUDENT',
+        mobile: '+919988776655',
+        proof_file_id: proofJson.file_id,
+        proof_file_name: proofJson.file_name,
+        proof_file_size: proofJson.file_size,
+        proof_content_type: proofJson.content_type,
+        proof_object_key: proofJson.object_key,
+        proof_document_type: 'STUDENT_ID',
+        registration_intent_id: stagedIntent.id,
+        registration_intent_token: stagedToken,
+      },
+    });
+    assert.equal(idempSubmit.status, 200);
+    const regCount = rawDb
+      .prepare('SELECT COUNT(*) AS cnt FROM registration_verifications WHERE user_id = ?')
+      .get(newUid).cnt;
+    assert.equal(regCount, 1, 'Must not create duplicate registration_verifications rows');
   });
 });

@@ -13,6 +13,7 @@ import '../../../shared/widgets/glass_card.dart';
 import '../../legal/providers/legal_providers.dart';
 import '../../payments/domain/subscription_models.dart';
 import '../../payments/providers/payment_providers.dart';
+import '../data/auth_repository.dart';
 import '../providers/auth_providers.dart';
 import 'widgets/auth_form_field.dart';
 
@@ -38,6 +39,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String? _proofFileName;
   int _proofFileSize = 0;
   String? _proofError;
+  UploadedRegistrationProof? _uploadedProof;
   RegistrationIntentInfo? _recoveredPaidIntent;
 
   bool _resolveRequiresAnnualPayment([PlanCatalogInfo? catalog]) {
@@ -173,6 +175,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         _proofBytes = bytes;
         _proofFileName = file.name;
         _proofFileSize = fileSize;
+        _uploadedProof = null;
         _proofError = null;
       });
     } catch (e) {
@@ -207,98 +210,170 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
-    bool requiresAnnualPayment = _resolveRequiresAnnualPayment();
-    if (isPaidAccessRole(_selectedRole)) {
-      try {
-        final latestCatalog =
-            await ref.read(paymentRepositoryProvider).fetchPlanCatalog();
-        requiresAnnualPayment =
-            latestCatalog.isPaymentRequiredForRole(_selectedRole);
-        if (mounted) {
-          ref.invalidate(planCatalogProvider);
+    final flowGuard = ref.read(registrationFlowActiveProvider.notifier);
+    flowGuard.setActive(true);
+    try {
+      bool requiresAnnualPayment = _resolveRequiresAnnualPayment();
+      if (isPaidAccessRole(_selectedRole)) {
+        try {
+          final latestCatalog =
+              await ref.read(paymentRepositoryProvider).fetchPlanCatalog();
+          requiresAnnualPayment =
+              latestCatalog.isPaymentRequiredForRole(_selectedRole);
+          if (mounted) {
+            ref.invalidate(planCatalogProvider);
+          }
+        } catch (_) {
+          // Retain last resolved requirement if catalog refresh fails transiently
         }
-      } catch (_) {
-        // Retain last resolved requirement if catalog refresh fails transiently
-      }
-    }
-
-    RegistrationIntentInfo? activeIntent = _recoveredPaidIntent;
-    if (requiresAnnualPayment && activeIntent == null) {
-      try {
-        await ref
-            .read(authRepositoryProvider)
-            .ensureFirebaseAccountForRegistration(
-              email: _emailController.text,
-              password: _passwordController.text,
-            );
-      } catch (authErr) {
-        if (!mounted) return;
-        final msg = authErr is FirebaseAuthException
-            ? AuthErrorMapper.mapException(authErr)
-            : authErr.toString().replaceAll('Exception: ', '');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: AppColors.error),
-        );
-        return;
       }
 
-      activeIntent = await ref
-          .read(paymentFlowControllerProvider.notifier)
-          .ensurePaidRegistrationIntent(
-            role: _selectedRole,
+      final authRepo = ref.read(authRepositoryProvider);
+      RegistrationIntentInfo? activeIntent = _recoveredPaidIntent;
+      if (requiresAnnualPayment && activeIntent == null) {
+        try {
+          await authRepo.ensureFirebaseAccountForRegistration(
             email: _emailController.text,
-            name: _nameController.text,
-            mobile: _mobileController.text,
+            password: _passwordController.text,
           );
+        } catch (authErr) {
+          if (!mounted) return;
+          final msg = authErr is FirebaseAuthException
+              ? AuthErrorMapper.mapException(authErr)
+              : authErr.toString().replaceAll('Exception: ', '');
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(msg), backgroundColor: AppColors.error),
+          );
+          return;
+        }
+
+        // Check whether this email already belongs to a registered D1 account
+        final currentUid = authRepo.currentUser?.uid;
+        if (currentUid != null) {
+          try {
+            final existingProfile = await authRepo.getUserProfile(currentUid);
+            if (existingProfile != null) {
+              if (existingProfile.isPendingVerification ||
+                  existingProfile.isRejectedVerification) {
+                ref.invalidate(userProfileProvider);
+                ref.invalidate(registrationStatusProvider);
+                flowGuard.setActive(false);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'This email is already registered (${existingProfile.verificationStatus}). Opening your registration status...',
+                    ),
+                  ),
+                );
+                context.go('/registration-confirmation');
+                return;
+              }
+              await authRepo.signOut();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'An account with ${_emailController.text.trim()} already exists (${existingProfile.role}). Please tap SIGN IN below to access or renew that account, or enter a new email to register.',
+                  ),
+                  backgroundColor: AppColors.error,
+                ),
+              );
+              return;
+            }
+          } catch (_) {
+            // Proceed if profile check encounters transient error
+          }
+        }
+
+        // Upload proof document to R2 BEFORE opening Razorpay Checkout so server webhook can queue immediately on capture
+        try {
+          _uploadedProof ??= await authRepo.uploadRegistrationProof(
+            proofBytes: _proofBytes!,
+            proofFileName: _proofFileName ?? 'proof_document.pdf',
+            role: _selectedRole,
+            proofDocumentType: _proofDocType,
+          );
+        } catch (uploadErr) {
+          if (!mounted) return;
+          final msg = uploadErr.toString().replaceAll('Exception: ', '');
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                msg.isNotEmpty ? msg : 'Failed to upload proof document.',
+              ),
+              backgroundColor: AppColors.error,
+            ),
+          );
+          return;
+        }
+
+        activeIntent = await ref
+            .read(paymentFlowControllerProvider.notifier)
+            .ensurePaidRegistrationIntent(
+              role: _selectedRole,
+              email: _emailController.text,
+              name: _nameController.text,
+              mobile: _mobileController.text,
+              stagedProof: _uploadedProof?.toStagedMap(),
+            );
+
+        if (!mounted) return;
+        if (activeIntent == null) {
+          final payErr = ref.read(paymentFlowControllerProvider).errorMessage;
+          if (payErr != null && payErr.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(payErr), backgroundColor: AppColors.error),
+            );
+          }
+          return;
+        }
+        setState(() => _recoveredPaidIntent = activeIntent);
+      }
+
+      final controller = ref.read(authControllerProvider.notifier);
+      final success = await controller.register(
+        email: _emailController.text,
+        password: _passwordController.text,
+        name: _nameController.text,
+        mobile: _mobileController.text,
+        role: _selectedRole,
+        proofBytes: _proofBytes,
+        proofFileName: _proofFileName,
+        proofDocumentType: _proofDocType,
+        uploadedProof: _uploadedProof,
+        registrationIntentId: activeIntent?.id,
+        registrationIntentToken: activeIntent?.intentToken,
+      );
 
       if (!mounted) return;
-      if (activeIntent == null) {
-        final payErr = ref.read(paymentFlowControllerProvider).errorMessage;
-        if (payErr != null && payErr.isNotEmpty) {
+
+      if (success) {
+        flowGuard.setActive(false);
+        context.go('/registration-confirmation');
+      } else {
+        final errorState = ref.read(authControllerProvider);
+        if (errorState.hasError) {
+          String message;
+          if (errorState.error is FirebaseAuthException) {
+            message = AuthErrorMapper.mapException(errorState.error!);
+          } else {
+            final raw =
+                errorState.error.toString().replaceAll('Exception: ', '');
+            message =
+                raw.isNotEmpty ? raw : 'Registration failed. Please try again.';
+          }
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(payErr), backgroundColor: AppColors.error),
+            SnackBar(
+              content: Text(message),
+              backgroundColor: AppColors.error,
+            ),
           );
         }
-        return;
       }
-      setState(() => _recoveredPaidIntent = activeIntent);
-    }
-
-    final controller = ref.read(authControllerProvider.notifier);
-    final success = await controller.register(
-      email: _emailController.text,
-      password: _passwordController.text,
-      name: _nameController.text,
-      mobile: _mobileController.text,
-      role: _selectedRole,
-      proofBytes: _proofBytes,
-      proofFileName: _proofFileName,
-      proofDocumentType: _proofDocType,
-      registrationIntentId: activeIntent?.id,
-      registrationIntentToken: activeIntent?.intentToken,
-    );
-
-    if (!mounted) return;
-
-    if (success) {
-      context.go('/registration-confirmation');
-    } else {
-      final errorState = ref.read(authControllerProvider);
-      if (errorState.hasError) {
-        String message;
-        if (errorState.error is FirebaseAuthException) {
-          message = AuthErrorMapper.mapException(errorState.error!);
-        } else {
-          final raw = errorState.error.toString().replaceAll('Exception: ', '');
-          message =
-              raw.isNotEmpty ? raw : 'Registration failed. Please try again.';
-        }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: AppColors.error,
-          ),
-        );
+    } finally {
+      if (mounted) {
+        flowGuard.setActive(false);
       }
     }
   }
@@ -768,11 +843,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                         const SizedBox(height: 24),
 
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 4,
+                          runSpacing: 4,
                           children: [
                             Text(
-                              'ALREADY REGISTERED? ',
+                              'ALREADY REGISTERED?',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: AppColors.onSurfaceVariant,
                               ),

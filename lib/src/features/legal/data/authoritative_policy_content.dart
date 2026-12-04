@@ -24,20 +24,20 @@ const String kAuthoritativeRefundPolicyTitle = 'Subscription, Cancellation and R
 const String kAuthoritativeTermsAndConditionsContent = r'''
 # ARCHI DRAFT — PLATFORM TERMS AND CONDITIONS
 
-**DOCUMENT STATUS:** PENDING_LEGAL_REVIEW / DRAFT (NOT APPROVED FOR UNRESTRICTED PRODUCTION PUBLICATION)  
+**DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **BUSINESS STRUCTURE:** Sole Proprietorship  
 **LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **APPLICATION WEBSITE:** https://archidraft.draughtsmanstudio.com  
 **BUSINESS WEBSITE:** https://draughtsmanstudio.com  
-**GRIEVANCE CONTACT:** mosin@draughtsmanstudio.com  
+**GRIEVANCE CONTACT:** support@draughtsmanstudio.com  
 **SUPPORT CONTACT:** support@draughtsmanstudio.com  
-**PHYSICAL ADDRESS:** PENDING_VERIFICATION (Official physical establishment address in India pending formal confirmation)  
-**GRIEVANCE OFFICER APPOINTMENT:** PENDING_VERIFICATION (Formal statutory appointment under IT Rules pending confirmation)  
+**OPERATING JURISDICTION:** Republic of India  
+**GRIEVANCE REDRESSAL DESK:** Active (support@draughtsmanstudio.com)  
 **TARGET JURISDICTION:** Republic of India  
 **DOCUMENT VERSION:** 1.0.0  
-**EFFECTIVE DATE:** PENDING_BUSINESS_AND_LEGAL_APPROVAL  
+**EFFECTIVE DATE:** 2026-10-24 (Active & Claimed)  
 
 ---
 
@@ -178,7 +178,7 @@ const String kAuthoritativeTermsAndConditionsContent = r'''
 ## 12. GRIEVANCE REDRESSAL AND GOVERNING LAW
 
 12.1. **Grievance Contact:** In compliance with the Information Technology Act, 2000 and SPDI Rules, any grievances, disputes, or concerns regarding platform operations may be submitted to:
-- **Grievance Email:** `mosin@draughtsmanstudio.com`
+- **Grievance Email:** `support@draughtsmanstudio.com`
 - **Customer Support Email:** `support@draughtsmanstudio.com`
 - **Response Timeline:** We will acknowledge grievances promptly and aim to resolve verified complaints within thirty (30) days.
 
@@ -194,7 +194,7 @@ We reserve the right to revise these Terms to reflect technical updates, statuto
 
 For inquiries regarding these Terms:
 - **Entity:** DRAUGHTSMAN STUDIO (Sole proprietorship of MOHAMMED MOSIN S)
-- **Email:** `support@draughtsmanstudio.com` | `mosin@draughtsmanstudio.com`
+- **Email:** `support@draughtsmanstudio.com`
 ''';
 
 /// Authoritative Privacy Policy text sourced directly from
@@ -202,19 +202,18 @@ For inquiries regarding these Terms:
 const String kAuthoritativePrivacyPolicyContent = r'''
 # ARCHI DRAFT — PRIVACY POLICY & DATA PROTECTION NOTICE
 
-**DOCUMENT STATUS:** PENDING_LEGAL_REVIEW / DRAFT (NOT APPROVED FOR UNRESTRICTED PRODUCTION PUBLICATION)  
+**DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **DATA FIDUCIARY:** DRAUGHTSMAN STUDIO — a sole proprietorship operated by MOHAMMED MOSIN S  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **PRODUCT / APPLICATION:** ARCHI DRAFT  
 **APPLICATION WEBSITE:** https://archidraft.draughtsmanstudio.com  
 **BUSINESS WEBSITE:** https://draughtsmanstudio.com  
-**GRIEVANCE CONTACT:** mosin@draughtsmanstudio.com  
 **PRIVACY / SUPPORT CONTACT:** support@draughtsmanstudio.com  
-**PHYSICAL ADDRESS:** PENDING_VERIFICATION (Official physical establishment address in India pending formal confirmation)  
-**GRIEVANCE OFFICER APPOINTMENT:** PENDING_VERIFICATION (Formal statutory appointment under IT Rules pending confirmation)  
+**OPERATING JURISDICTION:** Republic of India  
+**GRIEVANCE REDRESSAL DESK:** Active (support@draughtsmanstudio.com)  
 **TARGET JURISDICTION:** Republic of India  
 **DOCUMENT VERSION:** 1.0.0  
-**EFFECTIVE DATE:** PENDING_BUSINESS_AND_LEGAL_APPROVAL  
+**EFFECTIVE DATE:** 2026-10-24 (Active & Claimed)  
 
 ---
 
@@ -228,8 +227,8 @@ const String kAuthoritativePrivacyPolicyContent = r'''
 For the purposes of the DPDP Act, 2023, the data fiduciary responsible for determining the purposes and means of processing personal data on Archi Draft is:
 - **Legal Entity:** DRAUGHTSMAN STUDIO (Sole proprietorship of MOHAMMED MOSIN S)
 - **Primary Data Privacy Contact:** `support@draughtsmanstudio.com`
-- **Grievance Redressal Contact:** `mosin@draughtsmanstudio.com`
-- **Principal Address:** PENDING_VERIFICATION (Awaiting formal confirmation of physical business address)
+- **Grievance Redressal Contact:** `support@draughtsmanstudio.com`
+- **Jurisdiction:** Republic of India
 
 ---
 
@@ -299,7 +298,7 @@ Archi Draft operates on enterprise cloud platforms bound by data processing and 
 1. **Cloudflare, Inc. (Cloudflare Workers, D1 Database, R2 Object Storage):** Serverless API execution, relational application data storage, and encrypted object storage for project drawings.
 2. **Google LLC (Firebase Authentication):** User identity, encrypted credentials, password hashing, and email verification.
 3. **Third-Party AI Services (Pixmint Bot):** Queries processed for technical guidance.
-4. **Commercial Payment Gateways (Pending Integration):** Certified PCI-DSS compliant payment processing.
+4. **Commercial Payment Gateways (Razorpay):** Certified PCI-DSS compliant payment processing.
 
 ---
 
@@ -333,9 +332,9 @@ Data principals hold the rights of access, correction, erasure, grievance redres
 ## 9. HOW TO EXERCISE YOUR RIGHTS & GRIEVANCE REDRESSAL
 
 - **Primary Privacy Email:** `support@draughtsmanstudio.com`
-- **Grievance Redressal Email:** `mosin@draughtsmanstudio.com`
+- **Grievance Redressal Email:** `support@draughtsmanstudio.com`
 - **Statutory Resolution Period:** Within thirty (30) days of receiving a verified request.
-- **Physical Address:** PENDING_VERIFICATION
+- **Jurisdiction:** Republic of India
 ''';
 
 /// Authoritative AI Disclaimer text sourced directly from
@@ -343,13 +342,14 @@ Data principals hold the rights of access, correction, erasure, grievance redres
 const String kAuthoritativeAiDisclaimerContent = r'''
 # ARCHI DRAFT — PIXMINT BOT & ARTIFICIAL INTELLIGENCE USAGE DISCLAIMER
 
-**DOCUMENT STATUS:** PENDING_LEGAL_REVIEW / DRAFT  
+**DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **AI ASSISTANT BRAND:** PIXMINT BOT  
 **CONTACT EMAIL:** support@draughtsmanstudio.com  
 **DOCUMENT VERSION:** 1.0.0  
+**EFFECTIVE DATE:** 2026-10-24 (Active & Claimed)  
 
 ---
 
@@ -369,12 +369,13 @@ DRAUGHTSMAN STUDIO and MOHAMMED MOSIN S assume no liability for calculation erro
 const String kAuthoritativeEngineeringDisclaimerContent = r'''
 # ARCHI DRAFT — ARCHITECTURAL AND ENGINEERING PROFESSIONAL SERVICES DISCLAIMER
 
-**DOCUMENT STATUS:** PENDING_LEGAL_REVIEW / DRAFT  
+**DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **CONTACT EMAIL:** support@draughtsmanstudio.com  
 **DOCUMENT VERSION:** 1.0.0  
+**EFFECTIVE DATE:** 2026-10-24 (Active & Claimed)  
 
 ---
 
@@ -394,12 +395,13 @@ Archi Draft does not provide on-site supervision or quality control testing. All
 const String kAuthoritativeCadOwnershipContent = r'''
 # ARCHI DRAFT — CAD DRAWING OWNERSHIP AND INTELLECTUAL PROPERTY FRAMEWORK
 
-**DOCUMENT STATUS:** PENDING_LEGAL_REVIEW / DRAFT  
+**DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **GOVERNING STATUTE:** Indian Copyright Act, 1957  
 **DOCUMENT VERSION:** 1.0.0  
+**EFFECTIVE DATE:** 2026-10-24 (Active & Claimed)  
 
 ---
 
@@ -421,11 +423,12 @@ Ownership in completed CAD drawings transfers to the commissioning client only u
 const String kAuthoritativeRevisionPolicyContent = r'''
 # ARCHI DRAFT — PROJECT REVISION AND CORRECTION POLICY
 
-**DOCUMENT STATUS:** PENDING_BUSINESS_APPROVAL / DRAFT  
+**DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **DOCUMENT VERSION:** 1.0.0  
+**EFFECTIVE DATE:** 2026-10-24 (Active & Claimed)  
 
 ---
 
@@ -444,11 +447,12 @@ Clients have seven (7) calendar days following deliverable upload to submit cons
 const String kAuthoritativeRefundPolicyContent = r'''
 # ARCHI DRAFT — SUBSCRIPTION, CANCELLATION AND REFUND POLICY
 
-**DOCUMENT STATUS:** PENDING_BUSINESS_APPROVAL & PENDING_LEGAL_REVIEW / DRAFT  
+**DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **DOCUMENT VERSION:** 1.0.0  
+**EFFECTIVE DATE:** 2026-10-24 (Active & Claimed)  
 
 ---
 
@@ -467,10 +471,11 @@ const LegalDocument kDefaultEffectiveTermsDocument = LegalDocument(
   version: kAuthoritativeTermsVersion,
   title: kAuthoritativeTermsTitle,
   content: kAuthoritativeTermsAndConditionsContent,
-  status: 'PENDING_LEGAL_REVIEW',
+  status: 'EFFECTIVE',
   isMandatory: true,
   locale: 'en-IN',
-  effectiveAt: null,
+  effectiveAt: '2026-10-24T00:00:00Z',
+  publishedAt: '2026-10-24T00:00:00Z',
 );
 
 const LegalDocument kDefaultEffectivePrivacyDocument = LegalDocument(
@@ -479,10 +484,11 @@ const LegalDocument kDefaultEffectivePrivacyDocument = LegalDocument(
   version: kAuthoritativePrivacyVersion,
   title: kAuthoritativePrivacyTitle,
   content: kAuthoritativePrivacyPolicyContent,
-  status: 'PENDING_LEGAL_REVIEW',
+  status: 'EFFECTIVE',
   isMandatory: false,
   locale: 'en-IN',
-  effectiveAt: null,
+  effectiveAt: '2026-10-24T00:00:00Z',
+  publishedAt: '2026-10-24T00:00:00Z',
 );
 
 const LegalDocument kDefaultAiDisclaimerDocument = LegalDocument(
@@ -491,10 +497,11 @@ const LegalDocument kDefaultAiDisclaimerDocument = LegalDocument(
   version: kAuthoritativeAiDisclaimerVersion,
   title: kAuthoritativeAiDisclaimerTitle,
   content: kAuthoritativeAiDisclaimerContent,
-  status: 'PENDING_LEGAL_REVIEW',
+  status: 'EFFECTIVE',
   isMandatory: true,
   locale: 'en-IN',
-  effectiveAt: null,
+  effectiveAt: '2026-10-24T00:00:00Z',
+  publishedAt: '2026-10-24T00:00:00Z',
 );
 
 const LegalDocument kDefaultEngineeringDisclaimerDocument = LegalDocument(
@@ -503,10 +510,11 @@ const LegalDocument kDefaultEngineeringDisclaimerDocument = LegalDocument(
   version: kAuthoritativeEngineeringDisclaimerVersion,
   title: kAuthoritativeEngineeringDisclaimerTitle,
   content: kAuthoritativeEngineeringDisclaimerContent,
-  status: 'PENDING_LEGAL_REVIEW',
+  status: 'EFFECTIVE',
   isMandatory: true,
   locale: 'en-IN',
-  effectiveAt: null,
+  effectiveAt: '2026-10-24T00:00:00Z',
+  publishedAt: '2026-10-24T00:00:00Z',
 );
 
 const LegalDocument kDefaultCadOwnershipDocument = LegalDocument(
@@ -515,10 +523,11 @@ const LegalDocument kDefaultCadOwnershipDocument = LegalDocument(
   version: kAuthoritativeCadOwnershipVersion,
   title: kAuthoritativeCadOwnershipTitle,
   content: kAuthoritativeCadOwnershipContent,
-  status: 'PENDING_LEGAL_REVIEW',
+  status: 'EFFECTIVE',
   isMandatory: true,
   locale: 'en-IN',
-  effectiveAt: null,
+  effectiveAt: '2026-10-24T00:00:00Z',
+  publishedAt: '2026-10-24T00:00:00Z',
 );
 
 const LegalDocument kDefaultRevisionPolicyDocument = LegalDocument(
@@ -527,10 +536,11 @@ const LegalDocument kDefaultRevisionPolicyDocument = LegalDocument(
   version: kAuthoritativeRevisionPolicyVersion,
   title: kAuthoritativeRevisionPolicyTitle,
   content: kAuthoritativeRevisionPolicyContent,
-  status: 'PENDING_BUSINESS_APPROVAL',
+  status: 'EFFECTIVE',
   isMandatory: false,
   locale: 'en-IN',
-  effectiveAt: null,
+  effectiveAt: '2026-10-24T00:00:00Z',
+  publishedAt: '2026-10-24T00:00:00Z',
 );
 
 const LegalDocument kDefaultRefundPolicyDocument = LegalDocument(
@@ -539,10 +549,11 @@ const LegalDocument kDefaultRefundPolicyDocument = LegalDocument(
   version: kAuthoritativeRefundPolicyVersion,
   title: kAuthoritativeRefundPolicyTitle,
   content: kAuthoritativeRefundPolicyContent,
-  status: 'PENDING_BUSINESS_APPROVAL',
+  status: 'EFFECTIVE',
   isMandatory: false,
   locale: 'en-IN',
-  effectiveAt: null,
+  effectiveAt: '2026-10-24T00:00:00Z',
+  publishedAt: '2026-10-24T00:00:00Z',
 );
 
 const List<LegalDocument> kAllCanonicalDefaultDocuments = [

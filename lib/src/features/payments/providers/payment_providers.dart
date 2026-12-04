@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import '../../api/providers/api_providers.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../legal/providers/legal_providers.dart';
 import '../data/payment_repository.dart';
+import '../data/razorpay_checkout.dart';
 import '../domain/subscription_models.dart';
 
 final distributionChannelProvider = Provider<DistributionChannel>((ref) {
@@ -130,6 +132,99 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
     return null;
   }
 
+  Future<PaymentVerifyResult?> _checkServerCapturedOrder(
+    PaymentRepository repo,
+    PaymentOrderInfo order,
+  ) async {
+    try {
+      final statusMap = await repo.fetchOrderStatus(order.orderId);
+      final orderMap = statusMap['order'] as Map<String, dynamic>?;
+      final txMap = statusMap['transaction'] as Map<String, dynamic>?;
+      final intentMap = statusMap['registrationIntent'] as Map<String, dynamic>?;
+      final orderStatus = (orderMap?['status'] as String?)?.toUpperCase() ?? '';
+      final txStatus = (txMap?['status'] as String?)?.toUpperCase() ?? '';
+      if (orderStatus == 'CAPTURED' || txStatus == 'CAPTURED') {
+        final intentCompleted =
+            (intentMap?['status'] as String?)?.toUpperCase() == 'COMPLETED';
+        return PaymentVerifyResult(
+          verified: true,
+          alreadyProcessed: true,
+          orderId: order.orderId,
+          transactionId: (txMap?['id'] as String?) ?? '',
+          providerPaymentId: (txMap?['providerPaymentId'] as String?) ?? '',
+          paymentStatus: 'CAPTURED',
+          purpose: order.purpose,
+          role: order.role,
+          registrationIntentId: order.registrationIntentId,
+          registrationCompleted:
+              order.purpose == 'RENEWAL' || intentCompleted,
+        );
+      }
+    } catch (_) {
+      // Safe fallback to checkout handler
+    }
+    return null;
+  }
+
+  Future<PaymentVerifyResult> _checkoutAndVerifyOrder(
+    PaymentRepository repo,
+    PaymentOrderInfo order, {
+    required String verifyStageMessage,
+  }) async {
+    final race = Completer<({RazorpayCheckoutResult? client, PaymentVerifyResult? server})>();
+    Timer? pollTimer;
+
+    if (Firebase.apps.isNotEmpty) {
+      pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+        if (race.isCompleted) return;
+        final serverCaptured = await _checkServerCapturedOrder(repo, order);
+        if (serverCaptured != null && !race.isCompleted) {
+          race.complete((client: null, server: serverCaptured));
+        }
+      });
+    }
+
+    repo.launchCheckout(order).then((res) {
+      if (!race.isCompleted) {
+        race.complete((client: res, server: null));
+      }
+    }).catchError((Object err, StackTrace st) async {
+      if (race.isCompleted) return;
+      if (err is RazorpayCheckoutCancelledException && Firebase.apps.isNotEmpty) {
+        var serverCaptured = await _checkServerCapturedOrder(repo, order);
+        if (serverCaptured == null) {
+          await Future<void>.delayed(const Duration(milliseconds: 1500));
+          serverCaptured = await _checkServerCapturedOrder(repo, order);
+        }
+        if (serverCaptured != null && !race.isCompleted) {
+          race.complete((client: null, server: serverCaptured));
+          return;
+        }
+      }
+      if (!race.isCompleted) {
+        race.completeError(err, st);
+      }
+    });
+
+    try {
+      final outcome = await race.future;
+      pollTimer?.cancel();
+      if (outcome.server != null) {
+        return outcome.server!;
+      }
+      final checkoutRes = outcome.client!;
+      state = state.copyWith(stageMessage: verifyStageMessage);
+      return await repo.verifyPayment(
+        orderId: order.orderId,
+        providerOrderId: checkoutRes.razorpayOrderId,
+        providerPaymentId: checkoutRes.razorpayPaymentId,
+        providerSignature: checkoutRes.razorpaySignature,
+      );
+    } finally {
+      pollTimer?.cancel();
+    }
+  }
+
   /// Executes pre-registration payment or recovers an existing paid intent.
   /// Returns a verified PAID [RegistrationIntentInfo] or null on error/cancellation.
   Future<RegistrationIntentInfo?> ensurePaidRegistrationIntent({
@@ -137,6 +232,7 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
     required String email,
     required String name,
     required String mobile,
+    Map<String, dynamic>? stagedProof,
   }) async {
     final repo = ref.read(paymentRepositoryProvider);
     state = state.copyWith(
@@ -184,14 +280,18 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
       state = state.copyWith(
         stageMessage: 'Creating $feeLabel Annual Membership intent...',
       );
-      final intent = existing != null &&
+      final hasStagedProof = stagedProof != null && stagedProof.isNotEmpty;
+      final intent = !hasStagedProof &&
+              existing != null &&
               existing.role == role.toUpperCase() &&
               existing.status == 'AWAITING_PAYMENT'
           ? existing
-          : await repo.createRegistrationIntent(
+          : await repo.createStagedRegistrationIntent(
               role: role,
               email: email,
+              name: name,
               mobile: mobile,
+              stagedProof: stagedProof,
             );
 
       state = state.copyWith(
@@ -212,16 +312,11 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
         pendingOrderId: order.orderId,
         stageMessage: 'Waiting for Razorpay payment completion...',
       );
-      final checkoutRes = await repo.launchCheckout(order);
-
-      state = state.copyWith(
-        stageMessage: 'Verifying captured $orderFeeLabel payment on server...',
-      );
-      final verifyRes = await repo.verifyPayment(
-        orderId: order.orderId,
-        providerOrderId: checkoutRes.razorpayOrderId,
-        providerPaymentId: checkoutRes.razorpayPaymentId,
-        providerSignature: checkoutRes.razorpaySignature,
+      final verifyRes = await _checkoutAndVerifyOrder(
+        repo,
+        order,
+        verifyStageMessage:
+            'Verifying captured $orderFeeLabel payment on server...',
       );
 
       if (!verifyRes.verified || verifyRes.paymentStatus != 'CAPTURED') {
@@ -307,16 +402,10 @@ class PaymentFlowController extends Notifier<PaymentFlowState> {
         pendingOrderId: order.orderId,
         stageMessage: 'Waiting for Razorpay payment completion...',
       );
-      final checkoutRes = await repo.launchCheckout(order);
-
-      state = state.copyWith(
-        stageMessage: 'Verifying captured renewal payment on server...',
-      );
-      final verifyRes = await repo.verifyPayment(
-        orderId: order.orderId,
-        providerOrderId: checkoutRes.razorpayOrderId,
-        providerPaymentId: checkoutRes.razorpayPaymentId,
-        providerSignature: checkoutRes.razorpaySignature,
+      final verifyRes = await _checkoutAndVerifyOrder(
+        repo,
+        order,
+        verifyStageMessage: 'Verifying captured renewal payment on server...',
       );
 
       if (!verifyRes.verified || verifyRes.paymentStatus != 'CAPTURED') {

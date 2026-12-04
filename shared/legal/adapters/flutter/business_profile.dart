@@ -16,7 +16,7 @@ class CanonicalBusinessProfile {
   static const String applicationWebsite = 'https://archidraft.draughtsmanstudio.com';
   static const String businessWebsite = 'https://draughtsmanstudio.com';
 
-  static const String grievanceEmail = 'mosin@draughtsmanstudio.com';
+  static const String grievanceEmail = 'support@draughtsmanstudio.com';
   static const String supportEmail = 'support@draughtsmanstudio.com';
   static const String privacyEmail = 'support@draughtsmanstudio.com';
 
@@ -36,7 +36,7 @@ class CanonicalBusinessProfile {
   static const String grievanceOfficerName = 'PENDING_VERIFICATION';
   static const String grievanceOfficerDesignation = 'PENDING_VERIFICATION';
   static const String? grievanceOfficerAppointmentDate = null;
-  static const String grievanceOfficerEmail = 'mosin@draughtsmanstudio.com';
+  static const String grievanceOfficerEmail = 'support@draughtsmanstudio.com';
   static const String grievanceOfficerNote =
       'The Grievance Officer formal appointment and specific officer name require business confirmation. Do not automatically assume the proprietor name is the appointed officer.';
 

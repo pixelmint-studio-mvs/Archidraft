@@ -69,9 +69,12 @@ class _AuthFormFieldState extends State<AuthFormField> {
       decoration: InputDecoration(
         labelText: widget.label.isNotEmpty ? widget.label : null,
         hintText: widget.hint,
+        hintMaxLines: 1,
         hintStyle: AppTypography.bodyMd.copyWith(color: AppColors.outline),
         filled: true,
         fillColor: AppColors.surface,
+        prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
         prefixIcon: widget.prefixIcon != null
             ? Icon(widget.prefixIcon, size: 20, color: AppColors.outline)
             : null,

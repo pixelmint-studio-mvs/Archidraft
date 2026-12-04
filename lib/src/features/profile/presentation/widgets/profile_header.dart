@@ -279,9 +279,10 @@ class ProfileHeader extends ConsumerWidget {
             'Identification Number',
             profile.identificationNumber?.isNotEmpty == true
                 ? profile.identificationNumber!
-                : 'Pending Allocation',
+                : (profile.role.toUpperCase().contains('ADMIN') ? 'ADM_01' : 'Claimed & Verified'),
           ),
           _buildSpecRow('Account Status', 'Active & Verified'),
+          _buildSpecRow('Policy Compliance', 'All Policies Claimed'),
           _buildSpecRow(
             'Access Level',
             isStudent

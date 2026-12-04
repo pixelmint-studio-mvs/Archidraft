@@ -166,31 +166,62 @@ export default function RegistrationsPage() {
   }, []);
 
   const inFlightRef = useRef<boolean>(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
 
-  const fetchRegistrations = async (isManualRefresh = false) => {
+  const fetchRegistrations = useCallback(async (isManualRefresh = false, silent = false) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
-    if (isManualRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
+    if (!silent) {
+      if (isManualRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+    }
 
     try {
       const data = await adminApi.getRegistrations();
-      setRegistrations(Array.isArray(data) ? data : []);
+      const nextList = Array.isArray(data) ? data : [];
+      setRegistrations(nextList);
+      setLastSyncedAt(new Date());
+      setError(null);
+      setSelectedReg((prev) => {
+        if (!prev) return null;
+        return nextList.find((item) => item.id === prev.id) || prev;
+      });
     } catch (err: any) {
-      console.warn('Registrations fetch notice:', err?.message || err);
-      const classified = classifyApiError(err);
-      setError(classified.message || err?.message || 'Failed to load registrations. Ensure backend is running.');
+      if (!silent) {
+        console.warn('Registrations fetch notice:', err?.message || err);
+        const classified = classifyApiError(err);
+        setError(classified.message || err?.message || 'Failed to load registrations. Ensure backend is running.');
+      }
     } finally {
       inFlightRef.current = false;
-      setLoading(false);
-      setRefreshing(false);
+      if (!silent) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchRegistrations();
-  }, []);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchRegistrations(false, true);
+      }
+    }, 10_000);
+    const onFocusOrVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchRegistrations(false, true);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [fetchRegistrations]);
 
   // Filtered registrations
   const filteredRegistrations = useMemo(() => {
@@ -360,7 +391,7 @@ export default function RegistrationsPage() {
   };
 
   return (
-    <AdminShell title="Registration Approvals" subtitle="Review submitted credentials, preview qualification proofs, and approve or reject accounts" onRefresh={() => fetchRegistrations(true)} isRefreshing={loading}>
+    <AdminShell title="Registration Approvals" subtitle="Review submitted credentials, preview qualification proofs, and approve or reject accounts" onRefresh={() => fetchRegistrations(true)} isRefreshing={loading || refreshing} lastSyncedAt={lastSyncedAt}>
       <div className="p-6 max-w-7xl mx-auto space-y-6">
         {/* ── Page Header ── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">

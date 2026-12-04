@@ -1,8 +1,17 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:archi_draft/src/features/auth/data/auth_repository.dart';
+import 'package:archi_draft/src/features/auth/domain/user_profile.dart';
 import 'package:archi_draft/src/features/auth/presentation/login_screen.dart';
 import 'package:archi_draft/src/features/auth/presentation/widgets/auth_form_field.dart';
+import 'package:archi_draft/src/features/auth/providers/auth_providers.dart';
+import 'package:archi_draft/src/features/legal/providers/legal_providers.dart';
+import 'package:archi_draft/src/features/payments/data/payment_repository.dart';
+import 'package:archi_draft/src/features/payments/domain/subscription_models.dart';
+import 'package:archi_draft/src/features/payments/providers/payment_providers.dart';
 
 void main() {
   group('LoginScreen Security & Form Initialization Tests', () {
@@ -143,5 +152,176 @@ void main() {
         isEmpty,
       );
     });
+
+    testWidgets(
+      'Recovers interrupted PAID registration intent to /register after Firebase login when D1 profile is missing',
+      (WidgetTester tester) async {
+        final fakeAuth = _FakeAuthRepository(profile: null);
+        final fakePayments = _FakePaymentRepository(
+          activeIntent: const RegistrationIntentInfo(
+            id: 'rint-paid-123',
+            role: 'STUDENT',
+            status: 'PAID',
+            paymentStatus: 'CAPTURED',
+            amountInr: 1000,
+            amountPaise: 100000,
+          ),
+        );
+
+        Object? routedExtra;
+        bool termsAcceptedAfterResume = false;
+        String? termsRoleAfterResume;
+
+        final router = GoRouter(
+          initialLocation: '/login',
+          routes: [
+            GoRoute(
+              path: '/login',
+              builder: (context, state) => const LoginScreen(),
+            ),
+            GoRoute(
+              path: '/register',
+              builder: (context, state) {
+                routedExtra = state.extra;
+                return Consumer(
+                  builder: (context, ref, _) {
+                    final terms = ref.read(preLoginTermsProvider);
+                    termsAcceptedAfterResume = terms.accepted;
+                    termsRoleAfterResume = terms.role;
+                    return const Scaffold(
+                      body: Text('REGISTER_RECOVERY_TARGET'),
+                    );
+                  },
+                );
+              },
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authRepositoryProvider.overrideWithValue(fakeAuth),
+              paymentRepositoryProvider.overrideWithValue(fakePayments),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byType(TextField).at(0),
+          'paid.student@college.edu',
+        );
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'StrongPass123!',
+        );
+        await tester.ensureVisible(find.byType(ElevatedButton));
+        await tester.tap(find.byType(ElevatedButton));
+        await tester.pumpAndSettle();
+
+        expect(find.text('REGISTER_RECOVERY_TARGET'), findsOneWidget);
+        expect(routedExtra, equals('STUDENT'));
+        expect(termsAcceptedAfterResume, isTrue);
+        expect(termsRoleAfterResume, equals('STUDENT'));
+        expect(fakeAuth.signOutCalls, equals(0));
+      },
+    );
+
+    testWidgets(
+      'Signs out Firebase user without D1 profile when no paid registration intent exists',
+      (WidgetTester tester) async {
+        final fakeAuth = _FakeAuthRepository(profile: null);
+        final fakePayments = _FakePaymentRepository(activeIntent: null);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authRepositoryProvider.overrideWithValue(fakeAuth),
+              paymentRepositoryProvider.overrideWithValue(fakePayments),
+            ],
+            child: const MaterialApp(home: LoginScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byType(TextField).at(0),
+          'orphan@college.edu',
+        );
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'StrongPass123!',
+        );
+        await tester.ensureVisible(find.byType(ElevatedButton));
+        await tester.tap(find.byType(ElevatedButton));
+        await tester.pumpAndSettle();
+
+        expect(fakeAuth.signOutCalls, equals(1));
+        expect(
+          find.text(
+            'Account registration is incomplete. Please select your role and complete registration.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
+}
+
+class _FakeRecoveryUser extends Fake implements User {
+  @override
+  String get uid => 'usr-recovery-01';
+
+  @override
+  String? get email => 'paid.student@college.edu';
+}
+
+class _FakeRecoveryUserCredential extends Fake implements UserCredential {
+  @override
+  User? get user => _FakeRecoveryUser();
+}
+
+class _FakeAuthRepository extends Fake implements AuthRepository {
+  _FakeAuthRepository({this.profile});
+
+  final UserProfile? profile;
+  final User _user = _FakeRecoveryUser();
+  bool _signedIn = false;
+  int signOutCalls = 0;
+
+  @override
+  Stream<User?> authStateChanges() => const Stream.empty();
+
+  @override
+  User? get currentUser => _signedIn ? _user : null;
+
+  @override
+  Future<UserCredential> signInWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) async {
+    _signedIn = true;
+    return _FakeRecoveryUserCredential();
+  }
+
+  @override
+  Future<UserProfile?> getUserProfile(String uid) async => profile;
+
+  @override
+  Future<void> signOut() async {
+    signOutCalls += 1;
+    _signedIn = false;
+  }
+}
+
+class _FakePaymentRepository extends Fake implements PaymentRepository {
+  _FakePaymentRepository({this.activeIntent});
+
+  final RegistrationIntentInfo? activeIntent;
+
+  @override
+  Future<RegistrationIntentInfo?> fetchActiveRegistrationIntent() async =>
+      activeIntent;
 }

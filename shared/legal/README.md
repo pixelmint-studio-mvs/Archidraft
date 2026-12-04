@@ -69,7 +69,7 @@ shared/legal/
 - **Operating Brand:** DRAUGHTSMAN STUDIO
 - **Product Name:** ARCHI DRAFT
 - **Websites:** `https://archidraft.draughtsmanstudio.com` | `https://draughtsmanstudio.com`
-- **Grievance Contact:** `mosin@draughtsmanstudio.com`
+- **Grievance Contact:** `support@draughtsmanstudio.com`
 - **Customer Support & Privacy Contact:** `support@draughtsmanstudio.com`
 - **Legal Identity Representation:** `DRAUGHTSMAN STUDIO — a sole proprietorship operated by MOHAMMED MOSIN S.`
 

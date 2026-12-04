@@ -1,0 +1,108 @@
+{
+  "name": "archidraft-desktop-win",
+  "version": "1.1.0",
+  "description": "ARCHI DRAFT by Draughtsman Studio — Official Windows Desktop Application",
+  "main": "src/main.js",
+  "private": true,
+  "author": {
+    "name": "Draughtsman Studio (MOHAMMED MOSIN S)",
+    "email": "support@draughtsmanstudio.com",
+    "url": "https://draughtsmanstudio.com"
+  },
+  "homepage": "https://archidraft-app.pages.dev",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "dist": "electron-builder --win nsis portable --x64",
+    "dist:store": "electron-builder --win appx --x64"
+  },
+  "build": {
+    "appId": "com.draughtsmanstudio.archidraft.desktop",
+    "productName": "ARCHI DRAFT",
+    "copyright": "Copyright © 2026 Draughtsman Studio (MOHAMMED MOSIN S)",
+    "asar": true,
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US"
+    ],
+    "afterPack": "./scripts/after-pack.js",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/app_icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "legalTrademarks": "ARCHI DRAFT and Draughtsman Studio are trademarks of MOHAMMED MOSIN S",
+      "signAndEditExecutable": true,
+      "verifyUpdateCodeSignature": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "license": "assets/license.txt",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ARCHI DRAFT",
+      "uninstallDisplayName": "ARCHI DRAFT — Draughtsman Studio",
+      "installerIcon": "assets/app_icon.ico",
+      "uninstallerIcon": "assets/app_icon.ico",
+      "installerHeaderIcon": "assets/app_icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "ARCHI-DRAFT-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "requestExecutionLevel": "user",
+      "artifactName": "ARCHI-DRAFT-Portable-${version}-x64.${ext}"
+    },
+    "appx": {
+      "identityName": "PIXELMINTSTUDIOMVS.ARCHIDRAFT",
+      "publisher": "CN=A1FBF155-C95F-4EF2-B31D-405F8BB0CAFA",
+      "publisherDisplayName": "PIXELMINT STUDIO MVS",
+      "applicationId": "ARCHIDRAFT",
+      "displayName": "ARCHI DRAFT",
+      "backgroundColor": "#000000",
+      "languages": [
+        "en-US"
+      ],
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0",
+      "artifactName": "ARCHI-DRAFT-Store-${version}-x64.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
+  }
+}

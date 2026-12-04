@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
+import { API_BASE } from '@/lib/api';
 import { ShieldCheck, Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
 import { Monogram3DViewer } from '@/components/ui/Monogram3DViewer';
 import { DraughtsmanBrandSignature } from '@/components/ui/DraughtsmanBrandSignature';
@@ -16,6 +17,7 @@ export default function LoginPage() {
 
   const { user, login, error: authError } = useAuth();
   const router = useRouter();
+  const isStagingEnv = API_BASE.includes('staging') || API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1');
 
   useEffect(() => {
     if (user && (user.role === 'ADMIN' || user.role === 'STUDIO_ADMIN')) {
@@ -90,9 +92,21 @@ export default function LoginPage() {
 
             {/* Header */}
             <div className="text-center mb-6">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-[#0453cd] border border-blue-200 text-[11px] font-mono font-semibold mb-3">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>STUDIO ADMIN CONSOLE</span>
+              <div className="inline-flex flex-wrap items-center justify-center gap-2 mb-3">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-[#0453cd] border border-blue-200 text-[11px] font-mono font-semibold">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>STUDIO ADMIN CONSOLE</span>
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold border ${
+                    isStagingEnv
+                      ? 'bg-amber-50 text-amber-800 border-amber-300'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                  }`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${isStagingEnv ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+                  <span>{isStagingEnv ? 'STAGING • TEST' : 'LIVE • REAL ₹'}</span>
+                </span>
               </div>
               <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
                 Studio Access

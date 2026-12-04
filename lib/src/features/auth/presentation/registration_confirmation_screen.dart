@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +21,31 @@ class RegistrationConfirmationScreen extends ConsumerStatefulWidget {
 class _RegistrationConfirmationScreenState
     extends ConsumerState<RegistrationConfirmationScreen> {
   bool _isRefreshing = false;
+  Timer? _autoRefreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Firebase.apps.isNotEmpty) {
+      _autoRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+        if (!mounted || _isRefreshing) return;
+        final currentStatus =
+            ref.read(userProfileProvider).value?.verificationStatus ??
+            (ref.read(registrationStatusProvider).value?['status'] as String? ??
+                'PENDING');
+        if (currentStatus == 'PENDING') {
+          ref.invalidate(userProfileProvider);
+          ref.invalidate(registrationStatusProvider);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _autoRefreshTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _handleRefresh() async {
     setState(() => _isRefreshing = true);

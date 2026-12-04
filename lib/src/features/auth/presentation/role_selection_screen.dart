@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../legal/providers/legal_providers.dart';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -224,28 +223,27 @@ class _SmallLogoMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            width: 96,
-            height: 96,
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: const Color(0x99FFFFFF),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-              border: Border.all(color: const Color(0xCCFFFFFF), width: 1.0),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primaryContainer.withValues(alpha: 0.05),
-                  blurRadius: 2,
-                  offset: const Offset(0, 1),
-                ),
-              ],
+      child: Container(
+        width: 96,
+        height: 96,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: const Color(0xD9FFFFFF),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+          border: Border.all(color: const Color(0xCCFFFFFF), width: 1.0),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primaryContainer.withValues(alpha: 0.05),
+              blurRadius: 2,
+              offset: const Offset(0, 1),
             ),
-            child: const HexagonalMonogram3DViewer(width: 80, height: 80, autoRotate: true, rotationSpeed: '36deg'),
-          ),
+          ],
+        ),
+        child: const HexagonalMonogram3DViewer(
+          width: 80,
+          height: 80,
+          autoRotate: true,
+          rotationSpeed: '36deg',
         ),
       ),
     );
@@ -284,6 +282,8 @@ class _RoleCardState extends State<_RoleCard> {
   Widget build(BuildContext context) {
     // Corner technical marks — matches Stitch login card treatment
     const double cornerSize = 12.0;
+    final double cardPad =
+        MediaQuery.sizeOf(context).width < 480 ? AppSpacing.lg : AppSpacing.xl;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -293,7 +293,7 @@ class _RoleCardState extends State<_RoleCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: EdgeInsets.all(cardPad),
           decoration: BoxDecoration(
             color: widget.isSelected
                 ? AppColors.secondaryFixed.withValues(alpha: 0.18)
@@ -326,8 +326,8 @@ class _RoleCardState extends State<_RoleCard> {
             children: [
               // Corner technical marks (Stitch login screen pattern)
               Positioned(
-                top: -AppSpacing.xl + AppSpacing.xs,
-                left: -AppSpacing.xl + AppSpacing.xs,
+                top: -cardPad + AppSpacing.xs,
+                left: -cardPad + AppSpacing.xs,
                 child: _CornerMark(
                   size: cornerSize,
                   topLeft: true,
@@ -337,8 +337,8 @@ class _RoleCardState extends State<_RoleCard> {
                 ),
               ),
               Positioned(
-                top: -AppSpacing.xl + AppSpacing.xs,
-                right: -AppSpacing.xl + AppSpacing.xs,
+                top: -cardPad + AppSpacing.xs,
+                right: -cardPad + AppSpacing.xs,
                 child: _CornerMark(
                   size: cornerSize,
                   topRight: true,

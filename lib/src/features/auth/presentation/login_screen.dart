@@ -12,6 +12,7 @@ import '../../../core/utils/validators.dart';
 import '../../../shared/widgets/blueprint_background.dart';
 import '../../../shared/widgets/hexagonal_monogram_3d_viewer.dart';
 import '../../legal/providers/legal_providers.dart';
+import '../../payments/providers/payment_providers.dart';
 import '../providers/auth_providers.dart';
 import 'widgets/auth_form_field.dart';
 
@@ -53,6 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final email = _emailController.text.trim();
 
+    final messenger = ScaffoldMessenger.of(context);
     final controller = ref.read(authControllerProvider.notifier);
     final success = await controller.signIn(
       email: email,
@@ -64,13 +66,64 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!success) {
       final errorState = ref.read(authControllerProvider);
       if (errorState.hasError) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(AuthErrorMapper.mapException(errorState.error!)),
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
+      return;
+    }
+
+    try {
+      final authRepo = ref.read(authRepositoryProvider);
+      final signedInUser = authRepo.currentUser;
+      final profile = signedInUser != null
+          ? await authRepo.getUserProfile(signedInUser.uid)
+          : await ref.read(userProfileProvider.future);
+      if (!mounted || profile != null) return;
+
+      final activeIntent = await ref
+          .read(paymentRepositoryProvider)
+          .fetchActiveRegistrationIntent();
+      if (!mounted) return;
+
+      if (activeIntent != null && activeIntent.isPaid) {
+        final resumeRole = activeIntent.role.trim().toUpperCase();
+        if (resumeRole.isNotEmpty) {
+          ref.read(preLoginTermsProvider.notifier).acceptTerms(role: resumeRole);
+        }
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Paid registration found. Complete your profile below without paying again.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        context.go('/register', extra: resumeRole);
+        return;
+      }
+
+      await controller.signOut();
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Account registration is incomplete. Please select your role and complete registration.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(AuthErrorMapper.mapException(e)),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -109,31 +162,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       horizontal: isDesktop
                           ? AppSpacing.marginDesktop
                           : AppSpacing.marginMobile,
-                      vertical: 24,
+                      vertical: isDesktop ? 24 : 16,
                     ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const SizedBox(height: 8),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: (constraints.maxHeight - (isDesktop ? 48 : 32))
+                            .clamp(0.0, double.infinity),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(height: 8),
 
-                            // ── Logo with Concentric Construction Rings ──
-                            _buildLogoWithConstructionRings(),
+                              // ── Logo with Concentric Construction Rings ──
+                              _buildLogoWithConstructionRings(),
 
-                            const SizedBox(height: 20),
+                              const SizedBox(height: 20),
 
-                            // ── Login Card with Corner Ticks & Glass Elevation ──
-                            _buildLoginCard(isLoading, isDesktop),
+                              // ── Login Card with Corner Ticks & Glass Elevation ──
+                              _buildLoginCard(isLoading, isDesktop),
 
-                            const SizedBox(height: 20),
+                              const SizedBox(height: 20),
 
-                            // ── Footer Credit ──
-                            _buildFooterCredit(),
+                              // ── Footer Credit ──
+                              _buildFooterCredit(isDesktop),
 
-                            const SizedBox(height: 8),
-                          ],
+                              const SizedBox(height: 8),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -191,15 +250,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   /// Footer attribution matching code.html:
   /// py-6 px-4 text-center text-[11px] font-mono tracking-widest text-outline uppercase font-medium
-  Widget _buildFooterCredit() {
+  Widget _buildFooterCredit(bool isDesktop) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      padding: EdgeInsets.symmetric(
+        vertical: 8,
+        horizontal: isDesktop ? 16 : 8,
+      ),
       child: Text(
         'UI/UX DESIGN & PRODUCT EXPERIENCE CRAFTED BY PIXELMINT STUDIO MVS',
         style: AppTypography.labelMono.copyWith(
           color: AppColors.outline,
-          fontSize: 11,
-          letterSpacing: 2.0,
+          fontSize: isDesktop ? 11 : 10,
+          letterSpacing: isDesktop ? 2.0 : 0.8,
           fontWeight: FontWeight.w500,
         ),
         textAlign: TextAlign.center,
@@ -210,7 +272,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// Login card matching code.html:
   /// bg-surface-container-lowest rounded-xl glass-elevation p-8 md:p-10 relative border border-outline-variant/30 backdrop-blur-xl bg-opacity-90
   Widget _buildLoginCard(bool isLoading, bool isDesktop) {
-    final cardPadding = isDesktop ? 32.0 : 24.0;
+    final cardPadding = isDesktop ? 32.0 : 20.0;
 
     return Container(
       decoration: BoxDecoration(
@@ -332,32 +394,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 18),
 
                   // Field 2: PASSWORD with Forgot Password?
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'PASSWORD',
-                        style: AppTypography.labelMono.copyWith(
-                          color: AppColors.onSurface,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: isLoading
-                            ? null
-                            : () => context.push('/forgot-password'),
-                        child: Text(
-                          'Forgot Password?',
-                          style: AppTypography.labelMonoSm.copyWith(
-                            color: AppColors.secondary,
-                            fontSize: 11,
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          'PASSWORD',
+                          style: AppTypography.labelMono.copyWith(
+                            color: AppColors.onSurface,
+                            fontSize: 12,
                             fontWeight: FontWeight.w500,
+                            letterSpacing: 0.6,
                           ),
                         ),
-                      ),
-                    ],
+                        GestureDetector(
+                          onTap: isLoading
+                              ? null
+                              : () => context.push('/forgot-password'),
+                          child: Text(
+                            'Forgot Password?',
+                            style: AppTypography.labelMonoSm.copyWith(
+                              color: AppColors.secondary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 6),
                   AuthFormField(
@@ -417,6 +485,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // Card Footer: "UNREGISTERED? REGISTER"
                   Container(
+                    width: double.infinity,
                     margin: const EdgeInsets.only(top: 24),
                     padding: const EdgeInsets.only(top: 18),
                     decoration: BoxDecoration(
@@ -429,11 +498,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 4,
                       children: [
                         Text(
-                          "UNREGISTERED? ",
+                          'UNREGISTERED?',
                           style: AppTypography.labelMono.copyWith(
                             color: AppColors.outline,
                             fontSize: 12,

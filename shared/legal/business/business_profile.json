@@ -14,7 +14,7 @@
     "businessWebsite": "https://draughtsmanstudio.com"
   },
   "contactInformation": {
-    "grievanceEmail": "mosin@draughtsmanstudio.com",
+    "grievanceEmail": "support@draughtsmanstudio.com",
     "supportEmail": "support@draughtsmanstudio.com",
     "privacyEmail": "support@draughtsmanstudio.com"
   },
@@ -33,7 +33,7 @@
     "formalAppointmentStatus": "PENDING_VERIFICATION",
     "name": "PENDING_VERIFICATION",
     "designation": "PENDING_VERIFICATION",
-    "email": "mosin@draughtsmanstudio.com",
+    "email": "support@draughtsmanstudio.com",
     "appointmentDate": null,
     "note": "The Grievance Officer formal appointment and specific officer name require business confirmation. Do not automatically assume the proprietor name is the appointed officer."
   },

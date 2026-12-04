@@ -54,6 +54,31 @@ class PaymentRepository {
     );
   }
 
+  Future<RegistrationIntentInfo> createStagedRegistrationIntent({
+    required String role,
+    required String email,
+    String? name,
+    String? mobile,
+    Map<String, dynamic>? stagedProof,
+  }) async {
+    if (stagedProof == null || stagedProof.isEmpty) {
+      return createRegistrationIntent(role: role, email: email, mobile: mobile);
+    }
+    final res = await _apiClient.post('/api/registration/intents', body: {
+      'role': role.toUpperCase(),
+      'email': email.trim(),
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      if (mobile != null && mobile.trim().isNotEmpty) 'mobile': mobile.trim(),
+      ...stagedProof,
+    });
+    final data = res as Map<String, dynamic>;
+    final intentMap = (data['intent'] as Map<String, dynamic>?) ?? const {};
+    return RegistrationIntentInfo.fromMap(
+      intentMap,
+      intentToken: data['intentToken'] as String?,
+    );
+  }
+
   Future<RegistrationIntentInfo?> fetchActiveRegistrationIntent() async {
     final res = await _apiClient.get('/api/registration/intents/active');
     final data = res as Map<String, dynamic>;

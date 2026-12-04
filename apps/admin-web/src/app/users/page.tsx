@@ -163,7 +163,7 @@ function Pagination({ page, totalPages, total, pageSize, onPage, accentColor }: 
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
-  const [selectedRole, setSelectedRole] = useState<string>('CLIENT');
+  const [selectedRole, setSelectedRole] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -236,26 +236,55 @@ export default function UsersPage() {
     }
   };
 
-  const loadUsers = async (isManual = false) => {
-    if (isManual) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
+  const loadInFlightRef = React.useRef<boolean>(false);
+
+  const loadUsers = React.useCallback(async (isManual = false, silent = false) => {
+    if (loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
+    if (!silent) {
+      if (isManual) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+    }
 
     try {
       const data = await adminApi.getUsers();
       setUsers(data || []);
+      setError(null);
     } catch (err: any) {
-      console.error(err);
-      setError(err.message || 'Failed to load user directory');
+      if (!silent) {
+        console.error(err);
+        setError(err.message || 'Failed to load user directory');
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      loadInFlightRef.current = false;
+      if (!silent) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadUsers();
-  }, []);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadUsers(false, true);
+      }
+    }, 12_000);
+    const onFocusOrVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadUsers(false, true);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [loadUsers]);
 
   // Reset to page 1 when filter/search changes
   useEffect(() => {

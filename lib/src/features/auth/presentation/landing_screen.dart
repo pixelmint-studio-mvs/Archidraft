@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -8,22 +7,20 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/blueprint_background.dart';
 import '../../../shared/widgets/draughtsman_brand_signature.dart';
 import '../../../shared/widgets/hexagonal_monogram_3d_viewer.dart';
-import '../../payments/domain/subscription_models.dart';
-import '../../payments/providers/payment_providers.dart';
 
 /// Landing / Welcome screen.
 ///
 /// Faithfully reproduces:
 /// - REFERENCE DESIGN/stitch_draughtsman_studio_os/stitch_draughtsman_studio_os/landing_experience/code.html
 /// - REFERENCE DESIGN/stitch_draughtsman_studio_os/stitch_draughtsman_studio_os/landing_experience_linked/code.html
-class LandingScreen extends ConsumerStatefulWidget {
+class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key});
 
   @override
-  ConsumerState<LandingScreen> createState() => _LandingScreenState();
+  State<LandingScreen> createState() => _LandingScreenState();
 }
 
-class _LandingScreenState extends ConsumerState<LandingScreen>
+class _LandingScreenState extends State<LandingScreen>
     with TickerProviderStateMixin {
   late final AnimationController _fadeController;
   late final Animation<double> _fadeAnimation;
@@ -57,7 +54,6 @@ class _LandingScreenState extends ConsumerState<LandingScreen>
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 768;
-    final catalog = ref.watch(planCatalogProvider).value;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -142,11 +138,6 @@ class _LandingScreenState extends ConsumerState<LandingScreen>
                             // ── Live Stats Bento Grid ──
                             const _StatsBentoGrid(),
 
-                            const SizedBox(height: 16),
-
-                            // ── Live Portal Access & Membership Status ──
-                            _PortalAccessSummaryCard(catalog: catalog),
-
                             const SizedBox(height: 48),
 
                             // ── Footer Credit ──
@@ -182,22 +173,27 @@ class _LogoPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    final screenW = MediaQuery.sizeOf(context).width;
+    final logoSize = screenW < 420 ? 176.0 : 220.0;
+    return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 220,
-            height: 220,
+            width: logoSize,
+            height: logoSize,
             child: HexagonalMonogram3DViewer(
-              width: 220,
-              height: 220,
+              width: logoSize,
+              height: logoSize,
               autoRotate: true,
               rotationSpeed: '36deg',
             ),
           ),
-          SizedBox(height: 16),
-          DraughtsmanBrandSignature(),
+          const SizedBox(height: 16),
+          const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: DraughtsmanBrandSignature(),
+          ),
         ],
       ),
     );
@@ -231,13 +227,17 @@ class _CtaButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              label,
-              style: AppTypography.buttonText.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-                letterSpacing: 0.2,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.buttonText.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  letterSpacing: 0.2,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -262,43 +262,58 @@ class _StatsBentoGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Full-width card: Projects Active 1,204
-        _StatCard(
-          label: 'PROJECTS ACTIVE',
-          value: '1,204',
-          trendText: '+12% this week',
-          trailing: Icon(
-            Icons.architecture_outlined,
-            size: 40,
-            color: AppColors.primary,
-          ),
-        ),
-        SizedBox(height: 16),
-        // Two half-width cards: Drawings Verified (8.4k) and Engineers Joined (450+)
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _StatCard(
-                  label: 'DRAWINGS VERIFIED',
-                  value: '8.4k',
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stackSmallCards = constraints.maxWidth < 360;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Full-width card: Projects Active 1,204
+            const _StatCard(
+              label: 'PROJECTS ACTIVE',
+              value: '1,204',
+              trendText: '+12% this week',
+              trailing: Icon(
+                Icons.architecture_outlined,
+                size: 40,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (stackSmallCards) ...[
+              const _StatCard(
+                label: 'DRAWINGS VERIFIED',
+                value: '8.4k',
+              ),
+              const SizedBox(height: 12),
+              const _StatCard(
+                label: 'ENGINEERS JOINED',
+                value: '450+',
+              ),
+            ] else
+              const IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _StatCard(
+                        label: 'DRAWINGS VERIFIED',
+                        value: '8.4k',
+                      ),
+                    ),
+                    SizedBox(width: 16),
+                    Expanded(
+                      child: _StatCard(
+                        label: 'ENGINEERS JOINED',
+                        value: '450+',
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              SizedBox(width: 16),
-              Expanded(
-                child: _StatCard(
-                  label: 'ENGINEERS JOINED',
-                  value: '450+',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -354,21 +369,27 @@ class _StatCard extends StatelessWidget {
             children: [
               Text(
                 label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.labelMono.copyWith(
                   color: AppColors.outline,
-                  letterSpacing: 0.8,
-                  fontSize: 11,
+                  letterSpacing: 0.4,
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w500,
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                value,
-                style: AppTypography.headlineLg.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 28,
-                  letterSpacing: -0.5,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: AppTypography.headlineLg.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 28,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
               if (trendText != null) ...[
@@ -382,12 +403,16 @@ class _StatCard extends StatelessWidget {
                       color: Color(0xFF069669),
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      trendText!,
-                      style: AppTypography.labelMonoSm.copyWith(
-                        color: const Color(0xFF069669),
-                        fontWeight: FontWeight.w500,
-                        fontSize: 12,
+                    Flexible(
+                      child: Text(
+                        trendText!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelMonoSm.copyWith(
+                          color: const Color(0xFF069669),
+                          fontWeight: FontWeight.w500,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -534,121 +559,4 @@ class _ConstructionLinesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _PortalAccessSummaryCard extends StatelessWidget {
-  final PlanCatalogInfo? catalog;
-
-  const _PortalAccessSummaryCard({required this.catalog});
-
-  @override
-  Widget build(BuildContext context) {
-    final studentPaid = catalog?.isPaymentRequiredForRole('STUDENT') ?? true;
-    final draughtsmanPaid =
-        catalog?.isPaymentRequiredForRole('DRAUGHTSMAN') ?? true;
-    final studentAmt =
-        catalog?.configuredAmountInrForRole('STUDENT') ?? kAnnualAccessPriceInr;
-    final draughtsmanAmt =
-        catalog?.configuredAmountInrForRole('DRAUGHTSMAN') ??
-            kAnnualAccessPriceInr;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.surfaceVariant, width: 1.0),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0D1C32).withValues(alpha: 0.04),
-            offset: const Offset(0, 4),
-            blurRadius: 16,
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'PORTAL ACCESS & MEMBERSHIP',
-            style: AppTypography.labelMono.copyWith(
-              color: AppColors.outline,
-              letterSpacing: 0.8,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 10),
-          const _PortalPriceRow(
-            label: 'Engineer / Architect',
-            badge: 'FREE ACCESS',
-            isFree: true,
-          ),
-          const SizedBox(height: 8),
-          _PortalPriceRow(
-            label: 'Draughtsman Portal',
-            badge: draughtsmanPaid
-                ? '${formatInrAmount(draughtsmanAmt)} / YEAR'
-                : 'FREE • PAYMENT OFF',
-            isFree: !draughtsmanPaid,
-          ),
-          const SizedBox(height: 8),
-          _PortalPriceRow(
-            label: 'Student Portal',
-            badge: studentPaid
-                ? '${formatInrAmount(studentAmt)} / YEAR'
-                : 'FREE • PAYMENT OFF',
-            isFree: !studentPaid,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PortalPriceRow extends StatelessWidget {
-  final String label;
-  final String badge;
-  final bool isFree;
-
-  const _PortalPriceRow({
-    required this.label,
-    required this.badge,
-    required this.isFree,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: AppTypography.bodyMd.copyWith(
-            color: AppColors.onSurface,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: isFree
-                ? Colors.green.withValues(alpha: 0.1)
-                : AppColors.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            badge,
-            style: AppTypography.labelMonoSm.copyWith(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: isFree ? Colors.green.shade700 : AppColors.primary,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }

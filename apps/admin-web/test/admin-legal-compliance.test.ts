@@ -25,7 +25,7 @@ describe('Admin Web Legal & Compliance System Contracts (Phase 4)', () => {
     assert.ok(docTypes.includes('CANCELLATION_REFUND_POLICY'));
   });
 
-  it('2. Business Profile strictly enforces Sole Proprietorship of MOHAMMED MOSIN S and pending verification notices', () => {
+  it('2. Business Profile strictly enforces Sole Proprietorship of MOHAMMED MOSIN S and verified support contact', () => {
     const profilePath = path.join(targetLegalDir, 'business', 'business_profile.json');
     assert.ok(fs.existsSync(profilePath), 'business_profile.json must exist');
 
@@ -34,7 +34,7 @@ describe('Admin Web Legal & Compliance System Contracts (Phase 4)', () => {
     assert.strictEqual(profile.businessIdentity.legalProprietor, 'MOHAMMED MOSIN S');
     assert.strictEqual(profile.businessIdentity.operatingBrand, 'DRAUGHTSMAN STUDIO');
     assert.strictEqual(profile.productIdentity.productName, 'ARCHI DRAFT');
-    assert.strictEqual(profile.contactInformation.grievanceEmail, 'mosin@draughtsmanstudio.com');
+    assert.strictEqual(profile.contactInformation.grievanceEmail, 'support@draughtsmanstudio.com');
     assert.strictEqual(profile.contactInformation.supportEmail, 'support@draughtsmanstudio.com');
     assert.strictEqual(profile.contactInformation.privacyEmail, 'support@draughtsmanstudio.com');
 

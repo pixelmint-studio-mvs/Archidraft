@@ -488,4 +488,28 @@ test('Student Lesson Completion Certificate E2E Lifecycle', async (t) => {
     assert.equal(resPages.status, 200);
     assert.equal(resPages.headers.get('Access-Control-Allow-Origin'), 'https://archidraft-app.pages.dev');
   });
+
+  await t.test('11. Module completion credential receives verification token and resolves moduleTitle publicly', async () => {
+    const resList = await app.request('/api/student/credentials', {
+      headers: {
+        'Authorization': `Bearer mock-token:${studentA.id}`
+      }
+    }, env);
+    assert.equal(resList.status, 200);
+    const creds = await resList.json();
+    const modCred = creds.find(c => c.type === 'MODULE_COMPLETION');
+    assert.ok(modCred, 'MODULE_COMPLETION credential must be issued alongside final lesson');
+    assert.match(modCred.id, /^DS-AD-MOD-[A-Z0-9]+$/);
+    assert.ok(modCred.verificationToken, 'MODULE_COMPLETION must include a verificationToken');
+    assert.equal(modCred.moduleTitle, 'Reinforced Concrete Detailing');
+
+    const resVerify = await app.request(`/api/public/credentials/verify/${modCred.verificationToken}`, {}, env);
+    assert.equal(resVerify.status, 200);
+    const body = await resVerify.json();
+    assert.equal(body.valid, true);
+    assert.equal(body.credential.id, modCred.id);
+    assert.equal(body.credential.type, 'MODULE_COMPLETION');
+    assert.equal(body.credential.moduleTitle, 'Reinforced Concrete Detailing');
+    assert.equal(body.credential.verificationToken, modCred.verificationToken);
+  });
 });

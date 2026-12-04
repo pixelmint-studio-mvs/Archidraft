@@ -33,6 +33,18 @@ final authStateChangesProvider = StreamProvider<User?>((ref) {
   return ref.watch(authRepositoryProvider).authStateChanges();
 });
 
+class RegistrationFlowGuard extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setActive(bool active) {
+    state = active;
+  }
+}
+
+final registrationFlowActiveProvider =
+    NotifierProvider<RegistrationFlowGuard, bool>(RegistrationFlowGuard.new);
+
 // ──────────────────────────────────────────
 // AUTH CONTROLLER
 // ──────────────────────────────────────────
@@ -55,6 +67,7 @@ class AuthController extends Notifier<AsyncValue<void>> {
     List<int>? proofBytes,
     String? proofFileName,
     String? proofDocumentType,
+    UploadedRegistrationProof? uploadedProof,
     String? registrationIntentId,
     String? registrationIntentToken,
   }) async {
@@ -69,6 +82,7 @@ class AuthController extends Notifier<AsyncValue<void>> {
         proofBytes: proofBytes,
         proofFileName: proofFileName,
         proofDocumentType: proofDocumentType,
+        uploadedProof: uploadedProof,
         registrationIntentId: registrationIntentId,
         registrationIntentToken: registrationIntentToken,
       );

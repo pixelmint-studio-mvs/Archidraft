@@ -111,7 +111,7 @@ void main() {
       expect(catalog.amountPaiseForRole('DRAUGHTSMAN'), 150000);
     });
 
-    testWidgets('LandingScreen shows live portal ON/OFF state and updated amounts', (tester) async {
+    testWidgets('LandingScreen omits membership and pricing section while rendering stats and CTA', (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -136,10 +136,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('PORTAL ACCESS & MEMBERSHIP'), findsOneWidget);
-      expect(find.text('FREE ACCESS'), findsOneWidget);
-      expect(find.text('FREE • PAYMENT OFF'), findsOneWidget);
-      expect(find.text('₹1,500 / YEAR'), findsOneWidget);
+      expect(find.text('Start Submission'), findsOneWidget);
+      expect(find.text('PROJECTS ACTIVE'), findsOneWidget);
+      expect(find.text('PORTAL ACCESS & MEMBERSHIP'), findsNothing);
+      expect(find.text('FREE ACCESS'), findsNothing);
+      expect(find.text('FREE • PAYMENT OFF'), findsNothing);
+      expect(find.text('₹1,500 / YEAR'), findsNothing);
     });
 
     testWidgets('RoleSelectionScreen omits pricing/access badges while preserving cards, icons, selection, and mobile responsiveness', (tester) async {

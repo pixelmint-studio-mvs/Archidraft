@@ -3,6 +3,8 @@
 *.log
 *.pyc
 *.swp
+*.tmp
+desktop.ini
 .DS_Store
 .atom/
 .build/
@@ -67,3 +69,5 @@ scratch/
 /team/
 linux/flutter/ephemeral_locked_*/
 windows/flutter/ephemeral_old/
+apps/desktop-win/node_modules/
+apps/desktop-win/dist/

@@ -77,22 +77,23 @@ class LegalRepository {
         if (!isTrivial) {
           return doc;
         }
-        final fallbackContent = type == 'TERMS_AND_CONDITIONS'
-            ? kAuthoritativeTermsAndConditionsContent
-            : (type == 'PRIVACY_POLICY' ? kAuthoritativePrivacyPolicyContent : doc.content);
+        final bundledFallback = kAllCanonicalDefaultDocuments
+            .where((d) => d.documentType == type)
+            .firstOrNull;
+        final fallbackContent = bundledFallback?.content ?? doc.content;
         return LegalDocument(
           id: doc.id,
           documentType: doc.documentType,
           version: doc.version.isNotEmpty
               ? doc.version
-              : (type == 'TERMS_AND_CONDITIONS' ? kAuthoritativeTermsVersion : kAuthoritativePrivacyVersion),
+              : (bundledFallback?.version ?? '1.0.0'),
           title: doc.title.isNotEmpty
               ? doc.title
-              : (type == 'TERMS_AND_CONDITIONS' ? kAuthoritativeTermsTitle : kAuthoritativePrivacyTitle),
+              : (bundledFallback?.title ?? doc.documentType),
           content: fallbackContent,
           effectiveAt: doc.effectiveAt ?? '2026-10-24T00:00:00Z',
-          publishedAt: doc.publishedAt,
-          status: doc.status,
+          publishedAt: doc.publishedAt ?? '2026-10-24T00:00:00Z',
+          status: 'EFFECTIVE',
           isMandatory: doc.isMandatory,
           locale: doc.locale,
           changeSummary: doc.changeSummary,
@@ -101,10 +102,8 @@ class LegalRepository {
     } catch (_) {}
 
     // Fall back to authoritative bundled document when server is offline, 404, or fails
-    if (type == 'TERMS_AND_CONDITIONS') {
-      return kDefaultEffectiveTermsDocument;
-    } else if (type == 'PRIVACY_POLICY') {
-      return kDefaultEffectivePrivacyDocument;
+    for (final doc in kAllCanonicalDefaultDocuments) {
+      if (doc.documentType == type) return doc;
     }
     return null;
   }
@@ -248,6 +247,22 @@ class LegalRepository {
     return [];
   }
 
+  /// Idempotently claims/acknowledges active mandatory Terms and Privacy policies for the authenticated user
+  Future<void> claimAllActivePolicies() async {
+    try {
+      final terms = await getDocument('TERMS_AND_CONDITIONS');
+      if (terms != null) {
+        await acceptTerms(documentId: terms.id, version: terms.version);
+      }
+    } catch (_) {}
+    try {
+      final privacy = await getDocument('PRIVACY_POLICY');
+      if (privacy != null) {
+        await acknowledgePrivacy(documentId: privacy.id, version: privacy.version);
+      }
+    } catch (_) {}
+  }
+
   /// Retrieves all 7 canonical legal documents, preferring live server data where available
   Future<List<LegalDocument>> getAllCanonicalDocuments() async {
     try {
@@ -256,7 +271,21 @@ class LegalRepository {
       return kAllCanonicalDefaultDocuments.map((fallback) {
         if (effectiveByType.containsKey(fallback.documentType)) {
           final live = effectiveByType[fallback.documentType]!;
-          if (live.content.trim().length > 100) return live;
+          if (live.content.trim().length > 100) {
+            return LegalDocument(
+              id: live.id,
+              documentType: live.documentType,
+              version: live.version,
+              title: live.title,
+              content: live.content,
+              effectiveAt: live.effectiveAt ?? '2026-10-24T00:00:00Z',
+              publishedAt: live.publishedAt ?? '2026-10-24T00:00:00Z',
+              status: 'EFFECTIVE',
+              isMandatory: live.isMandatory,
+              locale: live.locale,
+              changeSummary: live.changeSummary,
+            );
+          }
         }
         return fallback;
       }).toList();

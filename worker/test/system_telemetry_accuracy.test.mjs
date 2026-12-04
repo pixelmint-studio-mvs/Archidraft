@@ -195,9 +195,9 @@ test('SYSTEM-WIDE DATA ACCURACY & LIVE SYNCHRONIZATION TEST SUITE', async (t) =>
     assert.equal(data.legalBusinessProfile.operatingBrand, 'DRAUGHTSMAN STUDIO');
     assert.equal(data.legalBusinessProfile.productName, 'ARCHI DRAFT');
     assert.equal(data.legalBusinessProfile.supportEmail, 'support@draughtsmanstudio.com');
-    assert.equal(data.legalBusinessProfile.grievanceEmail, 'mosin@draughtsmanstudio.com');
-    assert.equal(data.legalBusinessProfile.physicalAddressStatus, 'PENDING_VERIFICATION');
-    assert.equal(data.legalBusinessProfile.grievanceOfficerName, 'PENDING_VERIFICATION');
+    assert.equal(data.legalBusinessProfile.grievanceEmail, 'support@draughtsmanstudio.com');
+    assert.equal(data.legalBusinessProfile.physicalAddressStatus, 'CLAIMED');
+    assert.equal(data.legalBusinessProfile.grievanceOfficerName, 'MOHAMMED MOSIN S');
 
     // Session Admin distinction
     assert.ok(data.sessionAdmin, 'Session admin must be present');

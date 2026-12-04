@@ -7,6 +7,7 @@ import { formatTime } from '@/lib/dateUtils';
 import { useAuth } from '@/lib/auth';
 import { AdminNotificationPopover } from './AdminNotificationPopover';
 import { Monogram3DViewer } from '@/components/ui/Monogram3DViewer';
+import { API_BASE } from '@/lib/api';
 
 interface HeaderProps {
   title: string;
@@ -34,6 +35,7 @@ export function Header({
   backLabel = 'Back',
 }: HeaderProps) {
   const { user } = useAuth();
+  const isStagingEnv = API_BASE.includes('staging') || API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1');
 
   return (
     <header className={`${backHref ? 'min-h-16 py-2.5' : 'h-16'} px-4 sm:px-6 md:px-8 border-b border-slate-200 bg-white/85 backdrop-blur-md flex items-center justify-between gap-2.5 sm:gap-3 shrink-0 z-10 shadow-xs`}>
@@ -141,6 +143,23 @@ export function Header({
 
         {/* Studio Notifications Feed */}
         <AdminNotificationPopover />
+
+        {/* Environment Indicator Pill (Live Production vs Staging Test) */}
+        <div
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold border shadow-xs shrink-0 ${
+            isStagingEnv
+              ? 'bg-amber-50 text-amber-800 border-amber-300'
+              : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+          }`}
+          title={
+            isStagingEnv
+              ? 'Connected to Staging Test backend'
+              : 'Connected to Live Production backend (archidraft-app.pages.dev & Android APK)'
+          }
+        >
+          <span className={`h-2 w-2 rounded-full ${isStagingEnv ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
+          <span>{isStagingEnv ? 'STAGING • TEST' : 'LIVE • REAL ₹'}</span>
+        </div>
 
         {/* Security badge (shown on larger screens) */}
         <div className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0d1c32] text-white text-xs font-mono font-medium shadow-xs shrink-0">

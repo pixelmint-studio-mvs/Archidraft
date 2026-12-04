@@ -118,6 +118,7 @@ export interface PaymentProviderAdapter {
     params: { providerPaymentId: string; amountPaise: number; notes?: Record<string, string> }
   ): Promise<ProviderRefundResult>;
   fetchRefundStatus(env: PaymentBindings, refundId: string): Promise<ProviderRefundResult>;
+  fetchCapturedOrderPayment?(env: PaymentBindings, providerOrderId: string): Promise<ProviderPaymentDetails | null>;
 }
 
 export interface EntitlementCheckResult {
@@ -176,7 +177,29 @@ export interface RegistrationIntentRecord {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  staged_name?: string | null;
+  staged_email?: string | null;
+  staged_mobile?: string | null;
+  staged_proof_file_id?: string | null;
+  staged_proof_file_name?: string | null;
+  staged_proof_file_size?: number | null;
+  staged_proof_content_type?: string | null;
+  staged_proof_object_key?: string | null;
+  staged_proof_document_type?: string | null;
+  auto_registration_id?: string | null;
 }
+
+export type StagedRegistrationFulfillmentHandler = (
+  db: D1Database,
+  params: {
+    order: PaymentOrderRecord;
+    transaction: PaymentTransactionRecord;
+    intent: RegistrationIntentRecord;
+  }
+) => Promise<{
+  registrationId: string;
+  entitlement: SubscriptionEntitlementRecord | null;
+} | null>;
 
 export interface PaymentOrderRecord {
   id: string;

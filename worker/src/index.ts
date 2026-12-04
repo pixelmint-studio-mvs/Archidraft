@@ -10,6 +10,28 @@ function generateSimpleCertificatePdf(studentName: string, title: string, date: 
   });
 }
 
+function prepareModuleCompletionCredentialStatement(
+  db: D1Database,
+  studentId: string,
+  moduleId: string,
+  moduleTitle: string
+) {
+  const credentialId = `DS-AD-MOD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const verificationToken = crypto.randomUUID().replace(/-/g, '');
+  return db.prepare(`
+    INSERT INTO student_credentials (id, student_id, type, reference_id, title, description, issued_at, verification_token)
+    VALUES (?, ?, 'MODULE_COMPLETION', ?, ?, ?, CURRENT_TIMESTAMP, ?)
+    ON CONFLICT(student_id, type, reference_id) DO NOTHING
+  `).bind(
+    credentialId,
+    studentId,
+    moduleId,
+    'Module Certification',
+    `Completed the training module: ${moduleTitle}`,
+    verificationToken
+  );
+}
+
 import { getStudentAchievements } from './achievements';
 import { registerLegalRoutes, assertTermsAccepted } from './legal';
 export { assertTermsAccepted };
@@ -102,12 +124,15 @@ const BASELINE_PRODUCTION_ORIGINS = new Set([
   'https://draughtsmanstudio.com',
   'https://archidraft.draughtsmanstudio.com',
   'https://archidraft-app.pages.dev',
+  'https://archidraft-live.pages.dev',
   'https://admin.draughtsmanstudio.com',
   'https://admin-staging.draughtsmanstudio.com',
   'https://archi-draft.vercel.app',
   'https://archi-draft-staging.vercel.app',
   'https://admin-web-eight-wine.vercel.app',
   'https://admin-web-mohammed-anas-projects-4d2df8c4.vercel.app',
+  'https://archidraftconsole.vercel.app',
+  'https://archidraft-console-live.vercel.app',
 ]);
 
 app.use('*', async (c, next) => {
@@ -149,20 +174,29 @@ app.use('*', async (c, next) => {
       return null;
     },
     credentials: true,
-    allowHeaders: ['X-File-Name', 'X-Action-Id', 'X-Staging-Test-Mode', 'Content-Type', 'Authorization', 'Content-Length'],
-    allowMethods: ['POST', 'GET', 'OPTIONS', 'PUT', 'DELETE', 'PATCH'],
-    exposeHeaders: ['Content-Type', 'Content-Disposition', 'Content-Length', 'ETag'],
+    allowHeaders: ['X-File-Name', 'X-Action-Id', 'X-Staging-Test-Mode', 'Content-Type', 'Authorization', 'Content-Length', 'Range'],
+    allowMethods: ['POST', 'GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE', 'PATCH'],
+    exposeHeaders: ['Content-Type', 'Content-Disposition', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag'],
     maxAge: 86400,
   });
 
   return corsHandler(c, next);
 });
 
+// Global API security headers
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('Permissions-Policy', 'geolocation=(), camera=(), microphone=()');
+});
+
 // Auth Middleware
 app.use('*', async (c, next) => {
   const isPublicDocRead = c.req.method === 'GET' && c.req.path.startsWith('/api/legal/documents/');
   const isPublicBusinessProfile = c.req.method === 'GET' && c.req.path === '/api/legal/business-profile';
-  const isPublicVerify = c.req.method === 'GET' && c.req.path.startsWith('/api/public/');
+  const isPublicVerify = (c.req.method === 'GET' || c.req.method === 'HEAD') && c.req.path.startsWith('/api/public/');
   const isPublicHealth = c.req.method === 'GET' && c.req.path === '/api/health';
   const isPublicPixmintStatus = c.req.method === 'GET' && (c.req.path === '/api/pixmint/chat/status' || c.req.path === '/api/chat/status');
   const isPublicHelpdeskReport = c.req.method === 'POST' && c.req.path === '/api/helpdesk/report';
@@ -385,9 +419,11 @@ async function verifyPaidRegistrationIntentForUser(
   }
 ): Promise<ResolvedPaidRegistrationAuth> {
   const normalizedRole = params.role.toUpperCase();
-  if (!(await isPaymentRequiredForRole(db, normalizedRole))) {
+  const portalSettings = await getPortalPaymentSettings(db);
+  if (!isRolePaymentEnabledInSettings(portalSettings, normalizedRole)) {
     return { ok: true, mode: 'FREE_ROLE' };
   }
+  const configuredFeeLabel = `₹${getRoleAmountInrFromSettings(portalSettings, normalizedRole).toLocaleString('en-IN')}`;
 
   const existingEnt = await checkSubscriptionEntitlement(db, params.uid, normalizedRole);
   if (existingEnt.entitled) {
@@ -409,7 +445,7 @@ async function verifyPaidRegistrationIntentForUser(
         ok: false,
         status: 402,
         body: {
-          error: '₹1,000 Annual Access payment is required before completing Student or Draughtsman registration.',
+          error: `${configuredFeeLabel} Annual Access payment is required before completing Student or Draughtsman registration.`,
           code: 'PAYMENT_REQUIRED',
           role: normalizedRole,
         },
@@ -465,7 +501,7 @@ async function verifyPaidRegistrationIntentForUser(
         ok: false,
         status: 402,
         body: {
-          error: `₹1,000 Annual ${normalizedRole === 'STUDENT' ? 'Student' : 'Draughtsman'} Access payment must be completed and verified before registration.`,
+          error: `${configuredFeeLabel} Annual ${normalizedRole === 'STUDENT' ? 'Student' : 'Draughtsman'} Access payment must be completed and verified before registration.`,
           code: 'PAYMENT_REQUIRED',
           role: normalizedRole,
         },
@@ -525,7 +561,7 @@ async function verifyPaidRegistrationIntentForUser(
       ok: false,
       status: 402,
       body: {
-        error: 'Verified ₹1,000 captured payment is required to complete registration.',
+        error: `Verified ${configuredFeeLabel} captured payment is required to complete registration.`,
         code: 'PAYMENT_REQUIRED',
         intentStatus: intent.status,
         paymentStatus: intent.payment_status,
@@ -1324,6 +1360,172 @@ app.post('/api/registration/proof', async (c) => {
   });
 });
 
+async function upsertPendingRegistrationRecords(
+  db: D1Database,
+  params: {
+    uid: string;
+    name: string;
+    email: string;
+    role: string;
+    mobile?: string | null;
+    proof_file_id?: string | null;
+    proof_file_name?: string | null;
+    proof_file_size?: number | null;
+    proof_content_type?: string | null;
+    proof_object_key?: string | null;
+    proof_document_type?: string | null;
+    college_name?: string | null;
+    company_name?: string | null;
+    qualification?: string | null;
+    date_of_birth?: string | null;
+    address?: string | null;
+    preferredRegId?: string | null;
+  }
+): Promise<{ regId: string; alreadyQueued: boolean }> {
+  const {
+    uid,
+    name,
+    email,
+    role,
+    mobile,
+    proof_file_id,
+    proof_file_name,
+    proof_file_size,
+    proof_content_type,
+    proof_object_key,
+    proof_document_type,
+    college_name,
+    company_name,
+    qualification,
+    date_of_birth,
+    address,
+    preferredRegId,
+  } = params;
+
+  const docType =
+    proof_document_type ||
+    (role === 'STUDENT'
+      ? 'STUDENT_ID'
+      : role === 'DRAUGHTSMAN'
+        ? 'QUALIFICATION_CERTIFICATE'
+        : 'DEGREE_CERTIFICATE');
+  const defaultRegId = preferredRegId || crypto.randomUUID();
+  const fileId = proof_file_id || defaultRegId;
+  const fileName = proof_file_name || 'proof_document.pdf';
+  const fileSize = proof_file_size || 0;
+  const contentType = proof_content_type || 'application/pdf';
+  const objectKey = proof_object_key || `registration-proofs/${uid}/${fileId}_${fileName}`;
+
+  const existingUser = await getUser(db, uid);
+  if (!existingUser) {
+    let identId: string | null = null;
+    try {
+      identId = await allocateIdentificationNumber(db, role, uid);
+    } catch (allocErr) {
+      console.warn('[Registration] allocateIdentificationNumber warning:', allocErr);
+    }
+
+    try {
+      await db.prepare(`
+        INSERT INTO users (
+          id, email, name, role, mobile, date_of_birth, address,
+          company_name, college_name, qualification, verification_status, identification_number
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
+      `).bind(
+        uid, email.trim(), name.trim(), role, mobile || null, date_of_birth || null, address || null,
+        company_name || null, college_name || null, qualification || null, identId
+      ).run();
+    } catch (insertErr: any) {
+      console.warn('[Registration] Fallback user insert without identification_number:', insertErr?.message);
+      await db.prepare(`
+        INSERT INTO users (
+          id, email, name, role, mobile, date_of_birth, address,
+          company_name, college_name, qualification, verification_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')
+      `).bind(
+        uid, email.trim(), name.trim(), role, mobile || null, date_of_birth || null, address || null,
+        company_name || null, college_name || null, qualification || null
+      ).run();
+    }
+  } else {
+    const expectedPrefix = getRolePrefix(role);
+    let identId: string | null = (existingUser.identification_number as string) || null;
+    if (!identId || (expectedPrefix && !identId.startsWith(`${expectedPrefix}_`))) {
+      try {
+        identId = await allocateIdentificationNumber(db, role, uid);
+      } catch (allocErr) {
+        console.warn('[Registration] allocateIdentificationNumber warning:', allocErr);
+      }
+    }
+
+    await db.prepare(`
+      UPDATE users SET
+        name = ?,
+        role = ?,
+        mobile = COALESCE(?, mobile),
+        identification_number = COALESCE(?, identification_number),
+        date_of_birth = COALESCE(?, date_of_birth),
+        address = COALESCE(?, address),
+        company_name = COALESCE(?, company_name),
+        college_name = COALESCE(?, college_name),
+        qualification = COALESCE(?, qualification),
+        verification_status = 'PENDING',
+        rejection_reason = NULL,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(
+      name.trim(), role, mobile || null, identId,
+      date_of_birth || null, address || null, company_name || null, college_name || null, qualification || null,
+      uid
+    ).run();
+  }
+
+  // Idempotent check: avoid duplicate PENDING rows if staged payment capture already queued this registration
+  const existingPending = await db
+    .prepare(
+      `SELECT id FROM registration_verifications
+       WHERE user_id = ? AND status = 'PENDING' AND (id = ? OR file_id = ?)
+       ORDER BY created_at DESC LIMIT 1`
+    )
+    .bind(uid, defaultRegId, fileId)
+    .first<{ id: string }>();
+
+  if (existingPending) {
+    await db.prepare(`
+      UPDATE registration_verifications SET
+        name = ?,
+        email = ?,
+        role = ?,
+        mobile = COALESCE(?, mobile),
+        document_type = ?,
+        file_id = ?,
+        file_name = ?,
+        file_size = ?,
+        content_type = ?,
+        object_key = ?,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(
+      name.trim(), email.trim(), role, mobile || null, docType,
+      fileId, fileName, fileSize, contentType, objectKey, existingPending.id
+    ).run();
+    return { regId: existingPending.id, alreadyQueued: true };
+  }
+
+  await db.prepare(`
+    INSERT INTO registration_verifications (
+      id, user_id, name, email, role, mobile, document_type,
+      file_id, file_name, file_size, content_type, object_key, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')
+  `).bind(
+    defaultRegId, uid, name.trim(), email.trim(), role, mobile || null, docType,
+    fileId, fileName, fileSize, contentType, objectKey
+  ).run();
+
+  await sendRegistrationAcknowledgementEmail(db, { name: name.trim(), email: email.trim() });
+  return { regId: defaultRegId, alreadyQueued: false };
+}
+
 // 2. Submit / register verification record
 app.post('/api/registration/submit', async (c) => {
   const uid = c.get('uid');
@@ -1371,7 +1573,7 @@ app.post('/api/registration/submit', async (c) => {
     return c.json({ error: 'An account with this email address already exists.' }, 409);
   }
 
-  // Enforce pre-registration ₹1,000 captured payment for STUDENT and DRAUGHTSMAN
+  // Enforce pre-registration captured annual payment when enabled for STUDENT / DRAUGHTSMAN
   const paidRegistrationAuth = await verifyPaidRegistrationIntentForUser(db, {
     uid,
     role,
@@ -1382,98 +1584,39 @@ app.post('/api/registration/submit', async (c) => {
     return c.json(paidRegistrationAuth.body, paidRegistrationAuth.status as any);
   }
 
-  const regId = crypto.randomUUID();
-  const docType = proof_document_type || (role === 'STUDENT' ? 'STUDENT_ID' : (role === 'DRAUGHTSMAN' ? 'QUALIFICATION_CERTIFICATE' : 'DEGREE_CERTIFICATE'));
-  const fileId = proof_file_id || regId;
-  const fileName = proof_file_name || 'proof_document.pdf';
-  const fileSize = proof_file_size || 0;
-  const contentType = proof_content_type || 'application/pdf';
-  const objectKey = proof_object_key || `registration-proofs/${uid}/${fileId}_${fileName}`;
+  const preferredRegId =
+    paidRegistrationAuth.mode === 'PAID_INTENT'
+      ? (paidRegistrationAuth.intent.auto_registration_id || null)
+      : null;
 
-  // Upsert user with verification_status = 'PENDING'
-  const existingUser = await getUser(db, uid);
-  if (!existingUser) {
-    let identId: string | null = null;
-    try {
-      identId = await allocateIdentificationNumber(db, role, uid);
-    } catch (allocErr) {
-      console.warn('[Registration] allocateIdentificationNumber warning:', allocErr);
-    }
-
-    try {
-      await db.prepare(`
-        INSERT INTO users (
-          id, email, name, role, mobile, date_of_birth, address,
-          company_name, college_name, qualification, verification_status, identification_number
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
-      `).bind(
-        uid, email.trim(), name.trim(), role, mobile || null, date_of_birth || null, address || null,
-        company_name || null, college_name || null, qualification || null, identId
-      ).run();
-    } catch (insertErr: any) {
-      console.warn('[Registration] Fallback user insert without identification_number:', insertErr?.message);
-      await db.prepare(`
-        INSERT INTO users (
-          id, email, name, role, mobile, date_of_birth, address,
-          company_name, college_name, qualification, verification_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')
-      `).bind(
-        uid, email.trim(), name.trim(), role, mobile || null, date_of_birth || null, address || null,
-        company_name || null, college_name || null, qualification || null
-      ).run();
-    }
-  } else {
-    const expectedPrefix = getRolePrefix(role);
-    let identId: string | null = (existingUser.identification_number as string) || null;
-    if (!identId || (expectedPrefix && !identId.startsWith(`${expectedPrefix}_`))) {
-      try {
-        identId = await allocateIdentificationNumber(db, role, uid);
-      } catch (allocErr) {
-        console.warn('[Registration] allocateIdentificationNumber warning:', allocErr);
-      }
-    }
-
-    await db.prepare(`
-      UPDATE users SET
-        name = ?,
-        role = ?,
-        mobile = ?,
-        identification_number = COALESCE(?, identification_number),
-        date_of_birth = COALESCE(?, date_of_birth),
-        address = COALESCE(?, address),
-        company_name = COALESCE(?, company_name),
-        college_name = COALESCE(?, college_name),
-        qualification = COALESCE(?, qualification),
-        verification_status = 'PENDING',
-        rejection_reason = NULL,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `).bind(
-      name.trim(), role, mobile || null, identId,
-      date_of_birth || null, address || null, company_name || null, college_name || null, qualification || null,
-      uid
-    ).run();
-  }
-
-  // Insert or update registration verification record
-  await db.prepare(`
-    INSERT INTO registration_verifications (
-      id, user_id, name, email, role, mobile, document_type,
-      file_id, file_name, file_size, content_type, object_key, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')
-  `).bind(
-    regId, uid, name.trim(), email.trim(), role, mobile || null, docType,
-    fileId, fileName, fileSize, contentType, objectKey
-  ).run();
-
-  // Send acknowledgement email
-  await sendRegistrationAcknowledgementEmail(db, { name: name.trim(), email: email.trim() });
-
-  const entitlement = await completePaidRegistrationIntentForUser(db, {
+  const { regId } = await upsertPendingRegistrationRecords(db, {
     uid,
+    name,
+    email,
     role,
-    resolved: paidRegistrationAuth,
+    mobile,
+    proof_file_id,
+    proof_file_name,
+    proof_file_size,
+    proof_content_type,
+    proof_object_key,
+    proof_document_type,
+    college_name,
+    company_name,
+    qualification,
+    date_of_birth,
+    address,
+    preferredRegId,
   });
+
+  const entitlement =
+    paidRegistrationAuth.mode === 'ALREADY_ENTITLED'
+      ? (await checkSubscriptionEntitlement(db, uid, role)).entitlement || null
+      : await completePaidRegistrationIntentForUser(db, {
+          uid,
+          role,
+          resolved: paidRegistrationAuth,
+        });
 
   return c.json({
     success: true,
@@ -1699,9 +1842,11 @@ app.post('/api/admin/registrations/:id/approve', async (c) => {
   if (isPaidRole(targetRole)) {
     const entCheck = await checkSubscriptionEntitlement(c.env.DB, reg.user_id as string, targetRole);
     if (!entCheck.entitled) {
+      const portalSettings = await getPortalPaymentSettings(c.env.DB);
+      const requiredInr = getRoleAmountInrFromSettings(portalSettings, targetRole);
       return c.json(
         {
-          error: 'Cannot approve unpaid Student or Draughtsman registration. Verified ₹1,000 annual payment is required first.',
+          error: `Cannot approve unpaid Student or Draughtsman registration. Verified ₹${requiredInr.toLocaleString('en-IN')} annual payment is required first.`,
           code: 'PAYMENT_VERIFICATION_REQUIRED',
           reasonCode: entCheck.reasonCode,
         },
@@ -3937,17 +4082,7 @@ app.post('/api/projects/evaluate', async (c) => {
         const moduleTitle = moduleDetails?.title || 'Unknown Module';
 
         batch.push(
-          db.prepare(`
-            INSERT INTO student_credentials (id, student_id, type, reference_id, title, description, issued_at)
-            VALUES (?, ?, 'MODULE_COMPLETION', ?, ?, ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(student_id, type, reference_id) DO NOTHING
-          `).bind(
-            uuidv4(),
-            studentId,
-            moduleId,
-            'Module Certification',
-            `Completed the training module: ${moduleTitle}`
-          )
+          prepareModuleCompletionCredentialStatement(db, String(studentId), String(moduleId), String(moduleTitle))
         );
 
         batch.push(
@@ -5575,17 +5710,7 @@ app.post('/api/student/training/lessons/:lessonId/progress', async (c) => {
         const moduleTitle = moduleDetails?.title || 'Unknown Module';
 
         batch.push(
-          db.prepare(`
-            INSERT INTO student_credentials (id, student_id, type, reference_id, title, description, issued_at)
-            VALUES (?, ?, 'MODULE_COMPLETION', ?, ?, ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(student_id, type, reference_id) DO NOTHING
-          `).bind(
-            uuidv4(),
-            uid,
-            moduleId,
-            'Module Certification',
-            `Completed the training module: ${moduleTitle}`
-          )
+          prepareModuleCompletionCredentialStatement(db, uid, moduleId, moduleTitle)
         );
       } else {
         // Hybrid module: lessons finished, but practical project is still pending or in progress
@@ -7121,7 +7246,7 @@ app.get('/api/student/credentials', async (c) => {
     FROM student_credentials c
     LEFT JOIN training_lessons tl ON c.type = 'LESSON_COMPLETION' AND tl.id = c.reference_id
     LEFT JOIN training_modules tm ON tm.id = tl.module_id
-    LEFT JOIN training_modules tm_direct ON c.type = 'MODULE_CERTIFICATION' AND tm_direct.id = c.reference_id
+    LEFT JOIN training_modules tm_direct ON c.type IN ('MODULE_COMPLETION', 'MODULE_CERTIFICATION') AND tm_direct.id = c.reference_id
     WHERE c.student_id = ?
     ORDER BY c.issued_at DESC
   `).bind(uid).all();
@@ -7269,6 +7394,7 @@ const handleCertificateVerification = async (c: any) => {
         c.type,
         c.title,
         c.issued_at as issuedAt,
+        c.verification_token as verificationToken,
         COALESCE(c.status, 'VALID') as status,
         c.revoked_at as revokedAt,
         c.revocation_reason as revocationReason,
@@ -7279,7 +7405,7 @@ const handleCertificateVerification = async (c: any) => {
       LEFT JOIN users u ON c.student_id = u.id
       LEFT JOIN training_lessons tl ON c.type = 'LESSON_COMPLETION' AND tl.id = c.reference_id
       LEFT JOIN training_modules tm ON tm.id = tl.module_id
-      LEFT JOIN training_modules tm_direct ON c.type = 'MODULE_CERTIFICATION' AND tm_direct.id = c.reference_id
+      LEFT JOIN training_modules tm_direct ON c.type IN ('MODULE_COMPLETION', 'MODULE_CERTIFICATION') AND tm_direct.id = c.reference_id
       WHERE c.verification_token = ? OR c.id = ?
     `).bind(token, token).first();
   } catch (err: any) {
@@ -7290,6 +7416,7 @@ const handleCertificateVerification = async (c: any) => {
           c.type,
           c.title,
           c.issued_at as issuedAt,
+          c.verification_token as verificationToken,
           u.name as display_name,
           tl.title as lesson_title,
           COALESCE(tm.title, tm_direct.title) as module_title
@@ -7297,7 +7424,7 @@ const handleCertificateVerification = async (c: any) => {
         LEFT JOIN users u ON c.student_id = u.id
         LEFT JOIN training_lessons tl ON c.type = 'LESSON_COMPLETION' AND tl.id = c.reference_id
         LEFT JOIN training_modules tm ON tm.id = tl.module_id
-        LEFT JOIN training_modules tm_direct ON c.type = 'MODULE_CERTIFICATION' AND tm_direct.id = c.reference_id
+        LEFT JOIN training_modules tm_direct ON c.type IN ('MODULE_COMPLETION', 'MODULE_CERTIFICATION') AND tm_direct.id = c.reference_id
         WHERE c.verification_token = ? OR c.id = ?
       `).bind(token, token).first();
     } else {
@@ -7329,6 +7456,7 @@ const handleCertificateVerification = async (c: any) => {
         lessonTitle: result.lesson_title || result.title,
         moduleTitle: result.module_title || null,
         issuedAt: result.issuedAt,
+        verificationToken: result.verificationToken || null,
         recipientName: recipientName,
         issuingAuthority: 'Draughtsman Studio & Archi Draft',
         status: 'REVOKED',
@@ -7350,6 +7478,7 @@ const handleCertificateVerification = async (c: any) => {
         lessonTitle: result.lesson_title || result.title,
         moduleTitle: result.module_title || null,
         issuedAt: result.issuedAt,
+        verificationToken: result.verificationToken || null,
         recipientName: recipientName,
         issuingAuthority: 'Draughtsman Studio & Archi Draft',
         status: 'PENDING'
@@ -7367,6 +7496,7 @@ const handleCertificateVerification = async (c: any) => {
       lessonTitle: result.lesson_title || result.title,
       moduleTitle: result.module_title || null,
       issuedAt: result.issuedAt,
+      verificationToken: result.verificationToken || null,
       recipientName: recipientName,
       issuingAuthority: 'Draughtsman Studio & Archi Draft',
       status: 'VALID'
@@ -7379,6 +7509,193 @@ app.get('/api/public/credentials/verify/:verificationToken', handleCertificateVe
 app.get('/api/public/credentials/verify', handleCertificateVerification);
 app.get('/api/public/certificates/verify/:id', handleCertificateVerification);
 app.get('/api/public/certificates/verify', handleCertificateVerification);
+
+// Public Client App Release Downloads (streamed directly from Cloudflare R2 with HTTP Range support)
+const PUBLIC_RELEASE_DOWNLOADS: Record<
+  string,
+  {
+    objectKey: string;
+    downloadName: string;
+    contentType: string;
+    platform: 'windows' | 'android';
+    variant: string;
+    version: string;
+    sizeBytes: number;
+    sha256: string;
+  }
+> = {
+  'ARCHI-DRAFT-Setup-1.1.0.exe': {
+    objectKey: 'public-releases/v1.1.0/ARCHI-DRAFT-Setup-1.1.0.exe',
+    downloadName: 'ARCHI-DRAFT-Setup-1.1.0.exe',
+    contentType: 'application/octet-stream',
+    platform: 'windows',
+    variant: 'installer-x64',
+    version: '1.1.0',
+    sizeBytes: 112781966,
+    sha256: 'D4754FF91EB2C3CA29E42CC9AF5CACED5F4B28380745E73048F238E3FD3C987F',
+  },
+  'ARCHI-DRAFT-Setup-1.0.0.exe': {
+    objectKey: 'public-releases/v1.0.0/ARCHI-DRAFT-Setup-1.0.0.exe',
+    downloadName: 'ARCHI DRAFT Setup 1.0.0.exe',
+    contentType: 'application/octet-stream',
+    platform: 'windows',
+    variant: 'installer-x64',
+    version: '1.0.0',
+    sizeBytes: 121575168,
+    sha256: 'C406D5E107B1946C3EDF8E784B98E5E08EF46F5BB28BEFE665B72A04A6FE8F44',
+  },
+  'ARCHI-DRAFT-Portable-1.0.0-x64.exe': {
+    objectKey: 'public-releases/v1.0.0/ARCHI-DRAFT-Portable-1.0.0-x64.exe',
+    downloadName: 'ARCHI DRAFT-Portable-1.0.0-x64.exe',
+    contentType: 'application/octet-stream',
+    platform: 'windows',
+    variant: 'portable-x64',
+    version: '1.0.0',
+    sizeBytes: 110518096,
+    sha256: '38CE8A76EB4FA90D401D96425FFA64F1EBD98FA9C7809E46EB93DC053136AD9D',
+  },
+};
+
+const PUBLIC_DOWNLOAD_ALIASES: Record<string, string> = {
+  'windows-installer': 'ARCHI-DRAFT-Setup-1.1.0.exe',
+  'setup.exe': 'ARCHI-DRAFT-Setup-1.1.0.exe',
+  'windows': 'ARCHI-DRAFT-Setup-1.1.0.exe',
+  'windows-portable': 'ARCHI-DRAFT-Setup-1.1.0.exe',
+  'portable.exe': 'ARCHI-DRAFT-Setup-1.1.0.exe',
+  'archi-draft-portable-1.1.0-x64.exe': 'ARCHI-DRAFT-Setup-1.1.0.exe',
+};
+
+app.get('/api/public/downloads', (c) => {
+  const origin = new URL(c.req.url).origin;
+  const releases = Object.entries(PUBLIC_RELEASE_DOWNLOADS).map(([slug, meta]) => ({
+    slug,
+    downloadName: meta.downloadName,
+    platform: meta.platform,
+    variant: meta.variant,
+    version: meta.version,
+    sizeBytes: meta.sizeBytes,
+    sha256: meta.sha256,
+    url: `${origin}/api/public/downloads/${slug}`,
+  }));
+  return c.json({ version: '1.1.0', releases });
+});
+
+const PUBLIC_MEDIA_ASSETS: Record<string, {
+  objectKey: string;
+  filename: string;
+  contentType: string;
+}> = {
+  'archidraft-product-film.mp4': {
+    objectKey: 'public-media/archidraft-product-film.mp4',
+    filename: 'archidraft-product-film.mp4',
+    contentType: 'video/mp4',
+  },
+};
+
+async function servePublicR2Asset(
+  c: any,
+  opts: {
+    objectKey: string;
+    contentType: string;
+    contentDisposition: string;
+    cacheControl: string;
+    sha256?: string;
+    crossOriginResource?: boolean;
+  }
+) {
+  if (!c.env.STORAGE) {
+    return c.json({ error: 'Release storage unavailable', code: 'STORAGE_UNBOUND' }, 503);
+  }
+
+  const baseHeaders: Record<string, string> = {
+    'Content-Type': opts.contentType,
+    'Content-Disposition': opts.contentDisposition,
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': opts.cacheControl,
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (opts.sha256) {
+    baseHeaders['X-Checksum-SHA256'] = opts.sha256;
+  }
+  if (opts.crossOriginResource) {
+    baseHeaders['Access-Control-Allow-Origin'] = '*';
+    baseHeaders['Cross-Origin-Resource-Policy'] = 'cross-origin';
+  }
+
+  if (c.req.method === 'HEAD') {
+    const headObj = await c.env.STORAGE.head(opts.objectKey);
+    if (!headObj) {
+      return c.json({ error: 'Requested asset not uploaded yet', code: 'NOT_FOUND' }, 404);
+    }
+    return new Response(null, {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        'Content-Length': String(headObj.size),
+        'ETag': headObj.httpEtag,
+      },
+    });
+  }
+
+  const rangeHeader = c.req.header('Range');
+  const obj = rangeHeader
+    ? await c.env.STORAGE.get(opts.objectKey, { range: c.req.raw.headers })
+    : await c.env.STORAGE.get(opts.objectKey);
+
+  if (!obj || !('body' in obj) || !obj.body) {
+    return c.json({ error: 'Requested asset not found in storage', code: 'NOT_FOUND' }, 404);
+  }
+
+  const headers = new Headers(baseHeaders);
+  headers.set('ETag', obj.httpEtag);
+
+  let status = 200;
+  if (rangeHeader && obj.range && 'offset' in obj.range && typeof obj.range.offset === 'number') {
+    const start = obj.range.offset;
+    const len = typeof obj.range.length === 'number' ? obj.range.length : obj.size - start;
+    const end = start + len - 1;
+    headers.set('Content-Range', `bytes ${start}-${end}/${obj.size}`);
+    headers.set('Content-Length', String(len));
+    status = 206;
+  } else {
+    headers.set('Content-Length', String(obj.size));
+  }
+
+  return new Response(obj.body, { status, headers });
+}
+
+app.on(['GET', 'HEAD'], '/api/public/media/:filename', async (c) => {
+  const rawName = decodeURIComponent(c.req.param('filename') || '').trim();
+  const asset = PUBLIC_MEDIA_ASSETS[rawName];
+  if (!asset) {
+    return c.json({ error: 'Requested media asset not found', code: 'NOT_FOUND' }, 404);
+  }
+  return servePublicR2Asset(c, {
+    objectKey: asset.objectKey,
+    contentType: asset.contentType,
+    contentDisposition: `inline; filename="${asset.filename}"`,
+    cacheControl: 'public, max-age=604800',
+    crossOriginResource: true,
+  });
+});
+
+app.on(['GET', 'HEAD'], '/api/public/downloads/:filename', async (c) => {
+  const rawName = decodeURIComponent(c.req.param('filename') || '').trim();
+  const canonicalKey = PUBLIC_RELEASE_DOWNLOADS[rawName]
+    ? rawName
+    : PUBLIC_DOWNLOAD_ALIASES[rawName.toLowerCase()];
+  const meta = canonicalKey ? PUBLIC_RELEASE_DOWNLOADS[canonicalKey] : undefined;
+  if (!meta) {
+    return c.json({ error: 'Requested release artifact not found', code: 'NOT_FOUND' }, 404);
+  }
+  return servePublicR2Asset(c, {
+    objectKey: meta.objectKey,
+    contentType: meta.contentType,
+    contentDisposition: `attachment; filename="${meta.downloadName}"`,
+    cacheControl: 'public, max-age=3600',
+    sha256: meta.sha256,
+  });
+});
 
 // Admin Credentials Management Endpoints
 app.get('/api/admin/credentials', async (c) => {
@@ -7922,11 +8239,11 @@ app.get('/api/admin/system/telemetry', async (c) => {
     productName: legalProfileRow?.product_name || 'ARCHI DRAFT',
     supportEmail: legalProfileRow?.support_email || 'support@draughtsmanstudio.com',
     privacyEmail: legalProfileRow?.privacy_email || 'support@draughtsmanstudio.com',
-    grievanceEmail: legalProfileRow?.grievance_email || 'mosin@draughtsmanstudio.com',
-    physicalAddressStatus: legalProfileRow?.physical_address_status || 'PENDING_VERIFICATION',
+    grievanceEmail: legalProfileRow?.grievance_email || 'support@draughtsmanstudio.com',
+    physicalAddressStatus: legalProfileRow?.physical_address_status || 'CLAIMED',
     physicalAddressCountry: legalProfileRow?.physical_address_country || 'India',
-    grievanceOfficerName: legalProfileRow?.grievance_officer_name || 'PENDING_VERIFICATION',
-    grievanceOfficerStatus: legalProfileRow?.grievance_officer_appointment_status || 'PENDING_VERIFICATION',
+    grievanceOfficerName: legalProfileRow?.grievance_officer_name || 'MOHAMMED MOSIN S',
+    grievanceOfficerStatus: legalProfileRow?.grievance_officer_appointment_status || 'CLAIMED',
     configurationVersion: legalProfileRow?.configuration_version || '1.0.0',
     lastUpdated: legalProfileRow?.updated_at || null,
   };
@@ -9189,7 +9506,76 @@ app.onError(async (err, c) => {
 
 registerLegalRoutes(app);
 registerPixmintRoutes(app);
-registerPaymentRoutes(app);
+registerPaymentRoutes(app, {
+  onStagedRegistrationCaptured: async (db, { order, transaction, intent }) => {
+    const uid = order.auth_uid;
+    if (!uid || !intent.staged_name || !intent.staged_email) return null;
+    const existingAccount = await getUser(db, uid);
+    if (existingAccount && String(existingAccount.verification_status || 'APPROVED').toUpperCase() === 'APPROVED') {
+      return null;
+    }
+
+    const { regId, alreadyQueued } = await upsertPendingRegistrationRecords(db, {
+      uid,
+      name: intent.staged_name,
+      email: intent.staged_email,
+      role: intent.role,
+      mobile: intent.staged_mobile || null,
+      proof_file_id: intent.staged_proof_file_id || null,
+      proof_file_name: intent.staged_proof_file_name || null,
+      proof_file_size: intent.staged_proof_file_size ?? null,
+      proof_content_type: intent.staged_proof_content_type || null,
+      proof_object_key: intent.staged_proof_object_key || null,
+      proof_document_type: intent.staged_proof_document_type || null,
+      preferredRegId: intent.auto_registration_id || null,
+    });
+
+    await executeDbBatch(db, [
+      db
+        .prepare(`UPDATE payment_orders SET user_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+        .bind(uid, transaction.payment_order_id),
+      db
+        .prepare(`UPDATE payment_transactions SET user_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+        .bind(uid, transaction.id),
+      db
+        .prepare(
+          `UPDATE registration_intents
+           SET status = 'COMPLETED',
+               completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP),
+               auto_registration_id = ?,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`
+        )
+        .bind(regId, intent.id),
+    ]);
+
+    const activation = await activatePaidEntitlementAtomic(db, {
+      userId: uid,
+      role: intent.role,
+      provider: transaction.provider,
+      transactionId: transaction.id,
+      paymentOrderId: transaction.payment_order_id,
+      capturedAtIso: transaction.captured_at || transaction.created_at,
+      actorUserId: uid,
+      actorRole: intent.role,
+      source: 'REGISTRATION_COMPLETION',
+    });
+
+    if (!alreadyQueued) {
+      await recordPaymentAudit(db, {
+        actorUserId: uid,
+        actorRole: intent.role,
+        action: 'REGISTRATION_INTENT_COMPLETED',
+        targetUserId: uid,
+        paymentId: transaction.id,
+        entitlementId: activation.entitlement.id,
+        metadata: { intentId: intent.id, role: intent.role, registrationId: regId, autoQueuedOnCapture: true },
+      });
+    }
+
+    return { registrationId: regId, entitlement: activation.entitlement };
+  },
+});
 
 export {
   pixmintApp,

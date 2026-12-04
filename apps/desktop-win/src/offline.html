@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; connect-src https://archidraft-app.pages.dev https://archi-draft-worker.imserratex.workers.dev" />
+  <title>ARCHI DRAFT — Connection Unavailable</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #07111e;
+      color: #f8fafc;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 480px;
+      width: 100%;
+      background: #0f1d2f;
+      border: 1px solid #1e334d;
+      border-radius: 16px;
+      padding: 32px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      font-weight: 700;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #94a3b8;
+      margin-bottom: 24px;
+    }
+    button {
+      background: #0ea5e9;
+      color: #04101d;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 24px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #38bdf8; }
+    .status {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #38bdf8;
+    }
+    .meta {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #64748b;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">ARCHI DRAFT DESKTOP</div>
+    <h1>Waiting for Network Connection</h1>
+    <p>
+      ARCHI DRAFT will automatically reconnect to Draughtsman Studio as soon as your internet connection returns, or press <strong>Enter</strong> to retry now.
+    </p>
+    <button id="retryBtn" type="button">Retry Connection Now</button>
+    <div id="status" class="status">Auto-reconnect active...</div>
+    <div id="details" class="meta"></div>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const target = params.get('target') || 'https://archidraft-app.pages.dev';
+    const desc = params.get('reason') || '';
+    if (desc) {
+      document.getElementById('details').textContent = desc;
+    }
+
+    function reconnect() {
+      document.getElementById('status').textContent = 'Reconnecting to ARCHI DRAFT Studio...';
+      window.location.href = target;
+    }
+
+    document.getElementById('retryBtn').addEventListener('click', reconnect);
+    window.addEventListener('online', reconnect);
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
+        reconnect();
+      }
+    });
+
+    setInterval(function () {
+      if (navigator.onLine) {
+        fetch('https://archi-draft-worker.imserratex.workers.dev/api/health', { mode: 'no-cors', cache: 'no-store' })
+          .then(reconnect)
+          .catch(function () {});
+      }
+    }, 6000);
+  </script>
+</body>
+</html>

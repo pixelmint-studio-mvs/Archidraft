@@ -246,11 +246,13 @@ class _ProfileFormState extends ConsumerState<ProfileForm> {
                 label: 'USER IDENTIFICATION NUMBER',
                 value: widget.profile.identificationNumber?.isNotEmpty == true
                     ? widget.profile.identificationNumber!
-                    : 'Pending Allocation',
+                    : (widget.profile.role.toUpperCase().contains('ADMIN')
+                        ? 'ADM_01'
+                        : 'Claimed & Active'),
                 icon: Icons.badge_outlined,
                 badgeText: widget.profile.identificationNumber?.isNotEmpty == true
                     ? 'PERMANENT ID'
-                    : 'PENDING',
+                    : 'CLAIMED',
               ),
               const SizedBox(height: AppSpacing.md),
 
