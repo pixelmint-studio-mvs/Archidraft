@@ -1,7 +1,7 @@
 ARCHI DRAFT — END-USER SOFTWARE LICENSE AGREEMENT
-Version 1.1.0 | Official Windows Desktop Edition
+Version 1.2.0 | Official Windows Desktop Edition
 
-Publisher: DRAUGHTSMAN STUDIO (Sole Proprietorship operated by MOHAMMED MOSIN S)
+Publisher: Draughtsman Studio
 Official Portal: https://archidraft.draughtsmanstudio.com
 Support & Grievance Contact: support@draughtsmanstudio.com
 Jurisdiction: Republic of India
@@ -17,4 +17,4 @@ DRAUGHTSMAN STUDIO grants you a revocable, non-exclusive, non-transferable licen
 3. INTELLECTUAL PROPERTY & PLATFORM POLICIES
 All platform usage is governed by the active Archi Draft Terms and Conditions, Privacy Policy (DPDP Act, 2023), Pixmint Bot & AI Usage Disclaimer, Architectural & Engineering Disclaimer, CAD Ownership Framework, Revision Policy, and Cancellation & Refund Policy.
 
-Copyright (c) 2026 Draughtsman Studio (MOHAMMED MOSIN S). All rights reserved.
+Copyright (c) 2026 Draughtsman Studio. All rights reserved.

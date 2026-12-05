@@ -3,7 +3,7 @@
 
 **Project:** ARCHI DRAFT  
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Business Structure:** Sole Proprietorship  
 **Phase:** 2 of 9 — D1 Database & Backend Foundation  
 **Date:** November 2026  

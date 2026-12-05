@@ -7524,6 +7524,16 @@ const PUBLIC_RELEASE_DOWNLOADS: Record<
     sha256: string;
   }
 > = {
+  'ARCHI-DRAFT-Setup-1.2.0.exe': {
+    objectKey: 'public-releases/v1.2.0/ARCHI-DRAFT-Setup-1.2.0.exe',
+    downloadName: 'ARCHI-DRAFT-Setup-1.2.0.exe',
+    contentType: 'application/octet-stream',
+    platform: 'windows',
+    variant: 'installer-x64',
+    version: '1.2.0',
+    sizeBytes: 112784425,
+    sha256: '19A2B697769DD1A9B36AB23D74A13D245F9E6BA82ACB772A60469AC559157855',
+  },
   'ARCHI-DRAFT-Setup-1.1.0.exe': {
     objectKey: 'public-releases/v1.1.0/ARCHI-DRAFT-Setup-1.1.0.exe',
     downloadName: 'ARCHI-DRAFT-Setup-1.1.0.exe',
@@ -7557,27 +7567,43 @@ const PUBLIC_RELEASE_DOWNLOADS: Record<
 };
 
 const PUBLIC_DOWNLOAD_ALIASES: Record<string, string> = {
-  'windows-installer': 'ARCHI-DRAFT-Setup-1.1.0.exe',
-  'setup.exe': 'ARCHI-DRAFT-Setup-1.1.0.exe',
-  'windows': 'ARCHI-DRAFT-Setup-1.1.0.exe',
-  'windows-portable': 'ARCHI-DRAFT-Setup-1.1.0.exe',
-  'portable.exe': 'ARCHI-DRAFT-Setup-1.1.0.exe',
-  'archi-draft-portable-1.1.0-x64.exe': 'ARCHI-DRAFT-Setup-1.1.0.exe',
+  'windows-installer': 'ARCHI-DRAFT-Setup-1.2.0.exe',
+  'setup.exe': 'ARCHI-DRAFT-Setup-1.2.0.exe',
+  'windows': 'ARCHI-DRAFT-Setup-1.2.0.exe',
+  'windows-portable': 'ARCHI-DRAFT-Setup-1.2.0.exe',
+  'portable.exe': 'ARCHI-DRAFT-Setup-1.2.0.exe',
+  'archi-draft-portable-1.2.0-x64.exe': 'ARCHI-DRAFT-Setup-1.2.0.exe',
+  'archi-draft-portable-1.1.0-x64.exe': 'ARCHI-DRAFT-Setup-1.2.0.exe',
 };
 
-app.get('/api/public/downloads', (c) => {
+app.get('/api/public/downloads', async (c) => {
   const origin = new URL(c.req.url).origin;
-  const releases = Object.entries(PUBLIC_RELEASE_DOWNLOADS).map(([slug, meta]) => ({
-    slug,
-    downloadName: meta.downloadName,
-    platform: meta.platform,
-    variant: meta.variant,
-    version: meta.version,
-    sizeBytes: meta.sizeBytes,
-    sha256: meta.sha256,
-    url: `${origin}/api/public/downloads/${slug}`,
-  }));
-  return c.json({ version: '1.1.0', releases });
+  let v120Present = true;
+  if (c.env.STORAGE && typeof c.env.STORAGE.head === 'function') {
+    try {
+      const head = await c.env.STORAGE.head(
+        PUBLIC_RELEASE_DOWNLOADS['ARCHI-DRAFT-Setup-1.2.0.exe'].objectKey
+      );
+      v120Present = Boolean(head);
+    } catch (_) {
+      v120Present = true;
+    }
+  }
+  const activeVersion = v120Present ? '1.2.0' : '1.1.0';
+  const releases = Object.entries(PUBLIC_RELEASE_DOWNLOADS)
+    .filter(([slug]) => v120Present || slug !== 'ARCHI-DRAFT-Setup-1.2.0.exe')
+    .map(([slug, meta]) => ({
+      slug,
+      downloadName: meta.downloadName,
+      platform: meta.platform,
+      variant: meta.variant,
+      version: meta.version,
+      sizeBytes: meta.sizeBytes,
+      sha256: meta.sha256,
+      publisher: 'Draughtsman Studio',
+      url: `${origin}/api/public/downloads/${slug}`,
+    }));
+  return c.json({ version: activeVersion, publisher: 'Draughtsman Studio', releases });
 });
 
 const PUBLIC_MEDIA_ASSETS: Record<string, {
@@ -7619,6 +7645,7 @@ async function servePublicR2Asset(
   }
   if (opts.crossOriginResource) {
     baseHeaders['Access-Control-Allow-Origin'] = '*';
+    baseHeaders['Access-Control-Expose-Headers'] = 'Content-Length, Content-Range, X-Checksum-SHA256';
     baseHeaders['Cross-Origin-Resource-Policy'] = 'cross-origin';
   }
 
@@ -7681,10 +7708,23 @@ app.on(['GET', 'HEAD'], '/api/public/media/:filename', async (c) => {
 
 app.on(['GET', 'HEAD'], '/api/public/downloads/:filename', async (c) => {
   const rawName = decodeURIComponent(c.req.param('filename') || '').trim();
-  const canonicalKey = PUBLIC_RELEASE_DOWNLOADS[rawName]
+  const isAlias = !PUBLIC_RELEASE_DOWNLOADS[rawName] && Boolean(PUBLIC_DOWNLOAD_ALIASES[rawName.toLowerCase()]);
+  let canonicalKey = PUBLIC_RELEASE_DOWNLOADS[rawName]
     ? rawName
     : PUBLIC_DOWNLOAD_ALIASES[rawName.toLowerCase()];
-  const meta = canonicalKey ? PUBLIC_RELEASE_DOWNLOADS[canonicalKey] : undefined;
+  let meta = canonicalKey ? PUBLIC_RELEASE_DOWNLOADS[canonicalKey] : undefined;
+
+  // Graceful zero-downtime fallback on alias URLs if v1.2.0 binary is still uploading to R2
+  if (isAlias && meta && canonicalKey === 'ARCHI-DRAFT-Setup-1.2.0.exe' && c.env.STORAGE?.head) {
+    try {
+      const head = await c.env.STORAGE.head(meta.objectKey);
+      if (!head && PUBLIC_RELEASE_DOWNLOADS['ARCHI-DRAFT-Setup-1.1.0.exe']) {
+        canonicalKey = 'ARCHI-DRAFT-Setup-1.1.0.exe';
+        meta = PUBLIC_RELEASE_DOWNLOADS[canonicalKey];
+      }
+    } catch (_) {}
+  }
+
   if (!meta) {
     return c.json({ error: 'Requested release artifact not found', code: 'NOT_FOUND' }, 404);
   }
@@ -7694,6 +7734,7 @@ app.on(['GET', 'HEAD'], '/api/public/downloads/:filename', async (c) => {
     contentDisposition: `attachment; filename="${meta.downloadName}"`,
     cacheControl: 'public, max-age=3600',
     sha256: meta.sha256,
+    crossOriginResource: true,
   });
 });
 
@@ -8232,8 +8273,13 @@ app.get('/api/admin/system/telemetry', async (c) => {
     'SELECT * FROM legal_business_profile WHERE id = ?'
   ).bind('current').first<any>();
 
+  const rawProprietor = legalProfileRow?.legal_proprietor;
+  const rawGrievanceOfficer = legalProfileRow?.grievance_officer_name;
   const legalBusinessProfile = {
-    legalProprietor: legalProfileRow?.legal_proprietor || 'MOHAMMED MOSIN S',
+    legalProprietor:
+      rawProprietor && !String(rawProprietor).toUpperCase().includes('MOSIN')
+        ? rawProprietor
+        : 'DRAUGHTSMAN STUDIO',
     businessStructure: legalProfileRow?.business_structure || 'Sole Proprietorship',
     operatingBrand: legalProfileRow?.operating_brand || 'DRAUGHTSMAN STUDIO',
     productName: legalProfileRow?.product_name || 'ARCHI DRAFT',
@@ -8242,7 +8288,10 @@ app.get('/api/admin/system/telemetry', async (c) => {
     grievanceEmail: legalProfileRow?.grievance_email || 'support@draughtsmanstudio.com',
     physicalAddressStatus: legalProfileRow?.physical_address_status || 'CLAIMED',
     physicalAddressCountry: legalProfileRow?.physical_address_country || 'India',
-    grievanceOfficerName: legalProfileRow?.grievance_officer_name || 'MOHAMMED MOSIN S',
+    grievanceOfficerName:
+      rawGrievanceOfficer && !String(rawGrievanceOfficer).toUpperCase().includes('MOSIN')
+        ? rawGrievanceOfficer
+        : 'DRAUGHTSMAN STUDIO',
     grievanceOfficerStatus: legalProfileRow?.grievance_officer_appointment_status || 'CLAIMED',
     configurationVersion: legalProfileRow?.configuration_version || '1.0.0',
     lastUpdated: legalProfileRow?.updated_at || null,
@@ -8258,7 +8307,7 @@ app.get('/api/admin/system/telemetry', async (c) => {
     company: user.company_name || 'DRAUGHTSMAN STUDIO',
     address: user.address || 'PENDING_VERIFICATION',
     isDistinctFromProprietor: true,
-    proprietorClarification: 'The authenticated administrator is a technical/studio operator and is distinct from the statutory Sole Proprietor (MOHAMMED MOSIN S).',
+    proprietorClarification: 'The authenticated administrator is a technical/studio operator acting on behalf of the official publisher (DRAUGHTSMAN STUDIO).',
   };
 
   return c.json({

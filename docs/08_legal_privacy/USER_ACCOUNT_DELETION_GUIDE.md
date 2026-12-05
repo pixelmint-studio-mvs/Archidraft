@@ -1,6 +1,6 @@
 # ARCHI DRAFT — User Account Deletion & Right to Erasure Guide
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Product:** ARCHI DRAFT  
 **Phase:** 3 of 9 (Flutter Legal Center, Onboarding Consent & User Privacy Controls)  
 **Date:** November 2026  

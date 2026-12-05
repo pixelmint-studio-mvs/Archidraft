@@ -593,14 +593,14 @@ export default function SettingsPage() {
 
                   <div className="p-6 space-y-4 text-xs font-mono">
                     <div className="p-3.5 rounded-lg bg-amber-50/80 border border-amber-200 text-amber-900 font-sans text-xs leading-relaxed">
-                      <strong>Operator vs. Statutory Proprietor Notice:</strong> The active session administrator is a platform operator and is distinct from the statutory proprietor MOHAMMED MOSIN S. Statutory registrations are locked by law and cannot be altered via operator sessions.
+                      <strong>Operator vs. Official Publisher Notice:</strong> The active session administrator is a platform operator acting on behalf of the official publisher DRAUGHTSMAN STUDIO. Statutory registrations are locked by law and cannot be altered via operator sessions.
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                        <span className="text-slate-400 text-[10px] uppercase font-sans font-semibold block">Legal Sole Proprietor</span>
+                        <span className="text-slate-400 text-[10px] uppercase font-sans font-semibold block">Official Publisher</span>
                         <span className="font-bold text-slate-900 text-sm">
-                          {telemetry?.legalBusinessProfile?.legalProprietor || 'MOHAMMED MOSIN S'}
+                          {telemetry?.legalBusinessProfile?.legalProprietor || 'DRAUGHTSMAN STUDIO'}
                         </span>
                       </div>
 
@@ -619,9 +619,9 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                        <span className="text-slate-400 text-[10px] uppercase font-sans font-semibold block">Statutory Grievance Officer</span>
+                        <span className="text-slate-400 text-[10px] uppercase font-sans font-semibold block">Statutory Grievance Redressal Desk</span>
                         <span className="text-emerald-700 font-semibold">
-                          {telemetry?.legalBusinessProfile?.grievanceOfficerName || 'MOHAMMED MOSIN S'}
+                          {telemetry?.legalBusinessProfile?.grievanceOfficerName || 'DRAUGHTSMAN STUDIO'}
                         </span>
                         <span className="text-slate-500 block text-[11px]">
                           {telemetry?.legalBusinessProfile?.grievanceEmail || 'support@draughtsmanstudio.com'}

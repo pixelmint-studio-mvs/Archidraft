@@ -108,9 +108,10 @@ This is a bold body paragraph explaining terms.
       expect(find.textContaining('1. PLATFORM SCOPE AND SERVICES'), findsOneWidget);
       expect(find.textContaining('1. DATA FIDUCIARY IDENTITY'), findsOneWidget);
 
-      // Verify draft status is present and unapproved
+      // Verify claimed & effective status and Draughtsman Studio attribution are present
       expect(find.textContaining('DOCUMENT STATUS:'), findsWidgets);
-      expect(find.textContaining('PENDING_LEGAL_REVIEW'), findsWidgets);
+      expect(find.textContaining('CLAIMED & EFFECTIVE'), findsWidgets);
+      expect(find.textContaining('DRAUGHTSMAN STUDIO'), findsWidgets);
     });
 
     testWidgets('3. Unrelated UI elements, badges, checkboxes, and preferences remain unchanged', (tester) async {

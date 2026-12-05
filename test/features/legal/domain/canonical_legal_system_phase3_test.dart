@@ -78,7 +78,7 @@ void main() {
         'id': 'cor-test-303',
         'user_id': 'usr-stu-777',
         'field_name': 'name',
-        'proposed_value': 'MOHAMMED MOSIN S',
+        'proposed_value': 'Archi Draft User',
         'reason': 'Correcting legal surname spelling',
         'status': 'PENDING',
         'created_at': '2026-11-07 10:00:00',
@@ -89,7 +89,7 @@ void main() {
       expect(req.id, equals('cor-test-303'));
       expect(req.fieldName, equals('name'));
       expect(req.fieldLabel, equals('Full Legal Name'));
-      expect(req.proposedValue, equals('MOHAMMED MOSIN S'));
+      expect(req.proposedValue, equals('Archi Draft User'));
       expect(req.isPending, isTrue);
       expect(req.isApproved, isFalse);
       expect(req.isRejected, isFalse);
@@ -159,11 +159,12 @@ void main() {
         expect(doc.content.trim().length, greaterThan(100));
         expect(doc.content, contains(BusinessConfiguration.operatingBrand));
         expect(doc.content, contains(BusinessConfiguration.legalProprietor));
+        expect(doc.content.toUpperCase(), isNot(contains('MOSIN')));
       }
     });
 
-    test('6. BusinessConfiguration retains strict business structure and claimed governance', () {
-      expect(BusinessConfiguration.legalProprietor, equals('MOHAMMED MOSIN S'));
+    test('6. BusinessConfiguration retains strict business structure and Draughtsman Studio publisher governance', () {
+      expect(BusinessConfiguration.legalProprietor, equals('DRAUGHTSMAN STUDIO'));
       expect(BusinessConfiguration.operatingBrand, equals('DRAUGHTSMAN STUDIO'));
       expect(BusinessConfiguration.productName, equals('ARCHI DRAFT'));
       expect(BusinessConfiguration.structure, equals('Sole Proprietorship'));

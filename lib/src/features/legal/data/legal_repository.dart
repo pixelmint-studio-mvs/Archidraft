@@ -13,6 +13,35 @@ class LegalRepository {
 
   LegalRepository(this._apiClient);
 
+  static String _sanitizePublisherAttribution(String raw) {
+    if (raw.isEmpty) return raw;
+    return raw
+        .replaceAll(
+          RegExp(r'\s*\((?:Sole\s+[Pp]roprietorship\s+(?:of|operated\s+by)\s+)?MOHAMM?ED\s+MOSIN\s+S\)', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r',?\s*a\s+sole\s+proprietorship\s+operated\s+by\s+\*{0,2}MOHAMM?ED\s+MOSIN\s+S\*{0,2}', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r',?\s*operated\s+as\s+a\s+sole\s+proprietorship\s+by\s+\*{0,2}MOHAMM?ED\s+MOSIN\s+S\*{0,2}', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r'—\s*(?:a\s+)?[Ss]ole\s+[Pp]roprietorship\s+(?:of|operated\s+by)\s+MOHAMM?ED\s+MOSIN\s+S', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r',?\s*its\s+sole\s+proprietor\s+MOHAMM?ED\s+MOSIN\s+S,', caseSensitive: false),
+          '',
+        )
+        .replaceAll(
+          RegExp(r'MOHAMM?ED\s+MOSIN\s+S', caseSensitive: false),
+          'Draughtsman Studio',
+        );
+  }
+
   /// Retrieves metadata of all currently EFFECTIVE legal documents
   Future<List<LegalDocument>> getEffectiveDocuments() async {
     try {
@@ -29,7 +58,23 @@ class LegalRepository {
                 d.content.trim() == '# Privacy Policy' ||
                 d.content.trim().startsWith('# Platform Terms and Conditions') ||
                 d.content.trim().startsWith('# Privacy Policy\n\nThis Privacy Policy governs');
-            if (!isTrivial) return d;
+            if (!isTrivial) {
+              return LegalDocument(
+                id: d.id,
+                documentType: d.documentType,
+                version: d.version,
+                title: d.title,
+                content: _sanitizePublisherAttribution(d.content),
+                effectiveAt: d.effectiveAt,
+                publishedAt: d.publishedAt,
+                status: d.status,
+                isMandatory: d.isMandatory,
+                locale: d.locale,
+                changeSummary: d.changeSummary != null
+                    ? _sanitizePublisherAttribution(d.changeSummary!)
+                    : null,
+              );
+            }
             final fallbackContent = d.documentType == 'TERMS_AND_CONDITIONS'
                 ? kAuthoritativeTermsAndConditionsContent
                 : (d.documentType == 'PRIVACY_POLICY' ? kAuthoritativePrivacyPolicyContent : d.content);
@@ -75,7 +120,21 @@ class LegalRepository {
             doc.content.trim().startsWith('# Platform Terms and Conditions') ||
             doc.content.trim().startsWith('# Privacy Policy\n\nThis Privacy Policy governs');
         if (!isTrivial) {
-          return doc;
+          return LegalDocument(
+            id: doc.id,
+            documentType: doc.documentType,
+            version: doc.version,
+            title: doc.title,
+            content: _sanitizePublisherAttribution(doc.content),
+            effectiveAt: doc.effectiveAt,
+            publishedAt: doc.publishedAt,
+            status: doc.status,
+            isMandatory: doc.isMandatory,
+            locale: doc.locale,
+            changeSummary: doc.changeSummary != null
+                ? _sanitizePublisherAttribution(doc.changeSummary!)
+                : null,
+          );
         }
         final bundledFallback = kAllCanonicalDefaultDocuments
             .where((d) => d.documentType == type)

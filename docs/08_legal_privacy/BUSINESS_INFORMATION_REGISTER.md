@@ -1,7 +1,7 @@
 # ARCHI DRAFT | BUSINESS INFORMATION & VERIFICATION REGISTER
 
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Business Structure:** Sole Proprietorship  
 **Product Name:** ARCHI DRAFT  
 **Phase:** 1 of 9 — Canonical Business Register  
@@ -15,12 +15,12 @@
 | Configuration Parameter | Confirmed Value | Verification Status | Source / Authority |
 | :--- | :--- | :--- | :--- |
 | **Business Structure** | Sole Proprietorship | **CONFIRMED** | Master Implementation Prompt Sec. 2 |
-| **Legal Proprietor** | MOHAMMED MOSIN S | **CONFIRMED** | Master Implementation Prompt Sec. 2 |
+| **Legal Proprietor** | DRAUGHTSMAN STUDIO | **CONFIRMED** | Master Implementation Prompt Sec. 2 |
 | **Operating Brand** | DRAUGHTSMAN STUDIO | **CONFIRMED** | Master Implementation Prompt Sec. 2 |
 | **Product / App Name** | ARCHI DRAFT | **CONFIRMED** | Master Implementation Prompt Sec. 2 |
 | **Application Website** | `https://archidraft.draughtsmanstudio.com` | **CONFIRMED** | Production Host Record |
 | **Business Website** | `https://draughtsmanstudio.com` | **CONFIRMED** | Domain Registrar Record |
-| **Grievance Contact Email** | `mosin@draughtsmanstudio.com` | **CONFIRMED** | Mail Domain Administration |
+| **Grievance Contact Email** | `support@draughtsmanstudio.com` | **CONFIRMED** | Mail Domain Administration |
 | **Customer Support Email** | `support@draughtsmanstudio.com` | **CONFIRMED** | Helpdesk Routing Config |
 | **Privacy Request Email** | `support@draughtsmanstudio.com` | **CONFIRMED** | Data Fiduciary Contact |
 | **Physical Establishment Address** | `[PENDING VERIFICATION]` | **PENDING_VERIFICATION** | Physical location confirmation required |
@@ -34,7 +34,7 @@
 
 ### 2.1. Sole Proprietorship Representation
 In all legal notices, terms, disclaimers, invoices, and application footers, the business identity must be represented strictly as:
-> **DRAUGHTSMAN STUDIO — a sole proprietorship operated by MOHAMMED MOSIN S.**
+> **DRAUGHTSMAN STUDIO — a sole proprietorship operated by DRAUGHTSMAN STUDIO.**
 
 ### 2.2. Negative Constraints & Prohibited Representations
 - **NEVER** represent DRAUGHTSMAN STUDIO as a "Private Limited Company", "LLP", "Partnership", "Corporation", or "Public Limited Company".
@@ -54,7 +54,7 @@ The following two fields are classified as **Critical Publication Blockers** (`b
 
 ### 3.2. Grievance Officer Formal Appointment (`PENDING_VERIFICATION`)
 - **Statutory Necessity:** Under Rule 5(9) of the **Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011** and Section 13 of the **Digital Personal Data Protection Act, 2023**, a designated Grievance Officer must be appointed to receive and resolve consumer complaints within 30 days.
-- **Non-Assumption Rule:** The proprietor name (`MOHAMMED MOSIN S`) must **not** automatically be published as the appointed Grievance Officer without an explicit business resolution confirming the appointment.
+- **Non-Assumption Rule:** The proprietor name (`DRAUGHTSMAN STUDIO`) must **not** automatically be published as the appointed Grievance Officer without an explicit business resolution confirming the appointment.
 - **Enforcement:** Until formally appointed and documented, the Grievance Officer identity remains `PENDING_VERIFICATION` in all public-facing notices.
 
 ---

@@ -4,21 +4,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Download ARCHI DRAFT — Windows & Android</title>
+  <title>Download ARCHI DRAFT — Official Windows Desktop App | Draughtsman Studio</title>
   <meta name="description"
-    content="Official client download portal for ARCHI DRAFT — Draughtsman Studio on Windows (64-bit) and Android." />
+    content="Download the official ARCHI DRAFT v1.2.0 Windows 64-bit desktop installer published by Draughtsman Studio." />
   <link rel="icon" type="image/png" href="/favicon.png" />
   <style>
     :root {
-      --bg: #081221;
-      --card: rgba(14, 29, 52, 0.88);
-      --border: rgba(56, 114, 189, 0.28);
-      --primary: #1d6CE0;
-      --primary-hover: #297cf5;
+      --bg: #07111e;
+      --card: rgba(15, 29, 48, 0.88);
+      --border: rgba(148, 163, 184, 0.18);
       --accent: #38bdf8;
+      --accent-strong: #0284c7;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --ok: #10b981;
     }
 
     * {
@@ -29,15 +27,13 @@
 
     body {
       min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-      background-color: var(--bg);
-      background-image:
-        linear-gradient(rgba(29, 108, 224, 0.08) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(29, 108, 224, 0.08) 1px, transparent 1px);
-      background-size: 32px 32px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(2, 132, 199, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(56, 189, 248, 0.14), transparent 45%),
+        var(--bg);
       color: var(--text);
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 32px 16px;
@@ -45,66 +41,63 @@
 
     .shell {
       width: 100%;
-      max-width: 820px;
+      max-width: 780px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 20px;
+      border-radius: 22px;
       padding: 36px 32px;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.5);
       backdrop-filter: blur(14px);
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 16px;
-      margin-bottom: 24px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      gap: 14px;
+      margin-bottom: 20px;
     }
 
     .brand img {
-      width: 56px;
-      height: 56px;
-      border-radius: 14px;
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
       border: 1px solid var(--border);
-      background: #0d1c32;
     }
 
     .eyebrow {
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 2px;
+      letter-spacing: 1.6px;
       text-transform: uppercase;
       color: var(--accent);
-      margin-bottom: 4px;
     }
 
     h1 {
-      font-size: 26px;
-      font-weight: 800;
-      letter-spacing: 0.5px;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-top: 2px;
     }
 
     .subtitle {
       color: var(--muted);
-      font-size: 14px;
-      line-height: 1.55;
-      margin-bottom: 28px;
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 26px;
     }
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+      margin-bottom: 22px;
     }
 
     .dl-card {
-      background: rgba(9, 20, 38, 0.8);
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      border-radius: 14px;
-      padding: 20px;
+      background: rgba(7, 17, 30, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -112,47 +105,44 @@
     }
 
     .dl-card.featured {
-      border-color: rgba(56, 189, 248, 0.55);
-      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.2) inset;
+      border-color: rgba(56, 189, 248, 0.48);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.15) inset;
     }
 
     .badge {
       display: inline-block;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.9px;
-      padding: 4px 8px;
+      color: #04111f;
+      background: var(--accent);
+      padding: 3px 10px;
       border-radius: 999px;
-      background: rgba(16, 185, 129, 0.15);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.35);
       margin-bottom: 10px;
     }
 
     .badge.alt {
-      background: rgba(56, 189, 248, 0.12);
-      color: var(--accent);
-      border-color: rgba(56, 189, 248, 0.3);
+      background: rgba(148, 163, 184, 0.18);
+      color: #cbd5e1;
     }
 
     .dl-title {
-      font-size: 16px;
+      font-size: 18px;
       font-weight: 700;
       margin-bottom: 6px;
     }
 
     .dl-desc {
-      font-size: 12.5px;
+      font-size: 13.5px;
       color: var(--muted);
       line-height: 1.5;
     }
 
     .meta {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11px;
+      font-size: 12px;
       color: #cbd5e1;
       margin-top: 10px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      word-break: break-all;
     }
 
     .btn {
@@ -160,20 +150,20 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      width: 100%;
-      padding: 13px 16px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 700;
       text-decoration: none;
-      transition: background 0.15s ease, transform 0.1s ease;
-      background: var(--primary);
+      font-weight: 700;
+      font-size: 14px;
+      padding: 13px 18px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-strong));
       color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: transform 0.12s ease, filter 0.12s ease;
+      text-align: center;
     }
 
     .btn:hover {
-      background: var(--primary-hover);
+      filter: brightness(1.08);
       transform: translateY(-1px);
     }
 
@@ -182,23 +172,28 @@
       border-color: rgba(56, 189, 248, 0.35);
     }
 
-    .btn.secondary:hover {
-      background: rgba(37, 74, 122, 0.85);
-    }
-
     .tip {
       background: rgba(15, 35, 66, 0.65);
-      border: 1px solid rgba(56, 189, 248, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.24);
       border-radius: 12px;
-      padding: 14px 16px;
-      font-size: 12.5px;
+      padding: 16px 18px;
+      font-size: 13px;
       color: #cbd5e1;
-      line-height: 1.55;
+      line-height: 1.6;
       margin-bottom: 20px;
     }
 
     .tip strong {
       color: #fff;
+    }
+
+    .steps {
+      margin-top: 8px;
+      padding-left: 18px;
+    }
+
+    .steps li {
+      margin-bottom: 4px;
     }
 
     .footer {
@@ -230,28 +225,29 @@
     <div class="brand">
       <img src="/icons/Icon-192.png" alt="ARCHI DRAFT Logo" />
       <div>
-        <div class="eyebrow">Draughtsman Studio</div>
-        <h1>ARCHI DRAFT v1.1.0</h1>
+        <div class="eyebrow">Publisher • Draughtsman Studio</div>
+        <h1 id="releaseHeading">ARCHI DRAFT v1.2.0</h1>
       </div>
     </div>
 
     <p class="subtitle">
-      Download the official ARCHI DRAFT desktop or mobile application. All builds connect live to Draughtsman Studio
-      projects, training modules, CAD/PDF workspaces, and Razorpay membership billing.
+      Download the official ARCHI DRAFT desktop application published by <strong>Draughtsman Studio</strong>. Connects
+      live to your projects, Legal &amp; Privacy Center, training modules, CAD/PDF workspaces, and automatic in-app live
+      updates.
     </p>
 
     <div class="grid">
       <div class="dl-card featured">
         <div>
-          <span class="badge">Recommended • Windows 10 / 11</span>
+          <span class="badge">Recommended • Windows 10 / 11 (64-bit)</span>
           <div class="dl-title">Windows Installer (.exe)</div>
-          <p class="dl-desc">Standard per-user setup wizard (no admin UAC prompt required) with Desktop/Start Menu
-            shortcuts, system tray, and ASAR integrity protection.</p>
-          <div class="meta">Size: 107.6 MB • v1.1.0 (x64)</div>
+          <p class="dl-desc">Per-user setup wizard by Draughtsman Studio (no Administrator UAC prompt required) with
+            Desktop &amp; Start Menu shortcuts, live update checker, system tray, and ASAR integrity protection.</p>
+          <div class="meta" id="releaseMeta">Publisher: Draughtsman Studio • 107.6 MB • v1.2.0 (x64)</div>
         </div>
-        <a class="btn"
-          href="https://archi-draft-worker.imserratex.workers.dev/api/public/downloads/ARCHI-DRAFT-Setup-1.1.0.exe">
-          Download Windows Setup v1.1.0 (.exe)
+        <a class="btn" id="winDownloadBtn"
+          href="https://archi-draft-worker.imserratex.workers.dev/api/public/downloads/windows-installer">
+          Download Windows Setup v1.2.0 (.exe)
         </a>
       </div>
 
@@ -259,9 +255,9 @@
         <div>
           <span class="badge alt">Coming Soon • Google Play</span>
           <div class="dl-title">Android Mobile &amp; Tablet</div>
-          <p class="dl-desc">Official Google Play Store release is currently in preparation. Direct APK downloads are
-            temporarily paused.</p>
-          <div class="meta">Status: Google Play Release Pending</div>
+          <p class="dl-desc">Official Google Play Store release by Draughtsman Studio is currently in preparation.
+            Direct APK downloads are temporarily paused.</p>
+          <div class="meta">Publisher: Draughtsman Studio • Pending Store Release</div>
         </div>
         <span class="btn secondary" aria-disabled="true" style="opacity:0.65;cursor:default;">Coming Soon on Google
           Play</span>
@@ -269,15 +265,51 @@
     </div>
 
     <div class="tip">
-      <strong>Windows First-Run Note:</strong> If Windows SmartScreen displays <em>"Windows protected your PC"</em> on
-      first launch, click <strong>More info</strong> &rarr; <strong>Run anyway</strong> to start the installer.
+      <strong>How to Install on Windows 10 / 11 (First-Run Guide):</strong>
+      <ol class="steps">
+        <li>Click <strong>Download Windows Setup (.exe)</strong> above. If Microsoft Edge or Chrome shows a download
+          confirmation, select <strong>Keep</strong>.</li>
+        <li>Open the downloaded <code>ARCHI-DRAFT-Setup-1.2.0.exe</code> file.</li>
+        <li>If Windows Defender SmartScreen displays <em>"Windows protected your PC"</em>, click <strong>More
+            info</strong> &rarr; <strong>Run anyway</strong> to launch the per-user setup wizard.</li>
+      </ol>
     </div>
 
     <div class="footer">
-      <span>Official Windows x64 Desktop Installer • Draughtsman Studio</span>
-      <a href="https://archidraft.draughtsmanstudio.com">Official Platform Portal &rarr;</a>
+      <span>Official Windows x64 Desktop Installer • Publisher: Draughtsman Studio</span>
+      <a href="/">Open Web Workspace &rarr;</a>
     </div>
   </main>
+
+  <script>
+    (function syncLiveRelease() {
+      fetch('https://archi-draft-worker.imserratex.workers.dev/api/public/downloads', {
+        headers: { 'Accept': 'application/json' },
+        cache: 'no-store'
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !Array.isArray(data.releases)) return;
+          var win = null;
+          for (var i = 0; i < data.releases.length; i++) {
+            var item = data.releases[i];
+            if (item && item.platform === 'windows' && (item.variant === 'installer-x64' || String(item.slug || '').indexOf('Setup') !== -1)) {
+              win = item;
+              break;
+            }
+          }
+          if (!win) return;
+          var ver = win.version || data.version || '1.2.0';
+          var mb = win.sizeBytes ? (win.sizeBytes / (1024 * 1024)).toFixed(1) + ' MB • ' : '';
+          document.getElementById('releaseHeading').textContent = 'ARCHI DRAFT v' + ver;
+          document.getElementById('releaseMeta').textContent = 'Publisher: Draughtsman Studio • ' + mb + 'v' + ver + ' (x64)';
+          var btn = document.getElementById('winDownloadBtn');
+          if (win.url) btn.href = win.url;
+          btn.textContent = 'Download Windows Setup v' + ver + ' (.exe)';
+        })
+        .catch(function () { });
+    })();
+  </script>
 </body>
 
 </html>

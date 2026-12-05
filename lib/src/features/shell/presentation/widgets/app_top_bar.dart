@@ -102,6 +102,9 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
                           context.go('/student/profile');
                         } else if (roleUpper == 'DRAUGHTSMAN') {
                           context.go('/draughtsman/profile');
+                        } else if (roleUpper == 'ADMIN' ||
+                            roleUpper == 'STUDIO_ADMIN') {
+                          context.go('/admin/profile');
                         } else {
                           context.go('/engineer/profile');
                         }

@@ -145,7 +145,7 @@ test('PHASE 2: Canonical Legal Database Foundation & User Rights Suite', async (
   await t.test('2. Business Profile Persistence & Verification Status', async () => {
     const profile = db.prepare("SELECT * FROM legal_business_profile WHERE id = 'current'").get();
     assert.ok(profile, 'Business profile row must exist');
-    assert.equal(profile.legal_proprietor, 'MOHAMMED MOSIN S');
+    assert.equal(profile.legal_proprietor, 'DRAUGHTSMAN STUDIO');
     assert.equal(profile.operating_brand, 'DRAUGHTSMAN STUDIO');
     assert.equal(profile.business_structure, 'Sole Proprietorship');
     assert.equal(profile.physical_address_status, 'CLAIMED');

@@ -191,13 +191,13 @@ test('SYSTEM-WIDE DATA ACCURACY & LIVE SYNCHRONIZATION TEST SUITE', async (t) =>
     const data = await res.json();
 
     assert.ok(data.legalBusinessProfile, 'Legal business profile must be present');
-    assert.equal(data.legalBusinessProfile.legalProprietor, 'MOHAMMED MOSIN S');
+    assert.equal(data.legalBusinessProfile.legalProprietor, 'DRAUGHTSMAN STUDIO');
     assert.equal(data.legalBusinessProfile.operatingBrand, 'DRAUGHTSMAN STUDIO');
     assert.equal(data.legalBusinessProfile.productName, 'ARCHI DRAFT');
     assert.equal(data.legalBusinessProfile.supportEmail, 'support@draughtsmanstudio.com');
     assert.equal(data.legalBusinessProfile.grievanceEmail, 'support@draughtsmanstudio.com');
     assert.equal(data.legalBusinessProfile.physicalAddressStatus, 'CLAIMED');
-    assert.equal(data.legalBusinessProfile.grievanceOfficerName, 'MOHAMMED MOSIN S');
+    assert.equal(data.legalBusinessProfile.grievanceOfficerName, 'DRAUGHTSMAN STUDIO');
 
     // Session Admin distinction
     assert.ok(data.sessionAdmin, 'Session admin must be present');

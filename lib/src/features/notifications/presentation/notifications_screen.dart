@@ -175,7 +175,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   message:
                       'You have no notifications under this filter. Updates on project milestones, draughtsman submissions, and reviews will appear here.',
                   actionLabel: 'Back to Dashboard',
-                  onAction: () => context.go('/engineer/dashboard'),
+                  onAction: () => context.go('/engineer/projects'),
                 )
               else
                 ListView.separated(
@@ -270,8 +270,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         context.go('/student/dashboard');
       } else if (normalizedRole == 'DRAUGHTSMAN') {
         context.go('/draughtsman/studio');
+      } else if (normalizedRole == 'ADMIN' || normalizedRole == 'STUDIO_ADMIN') {
+        context.go('/admin/dashboard');
       } else {
-        context.go('/engineer/dashboard');
+        context.go('/engineer/projects');
       }
     }
   }

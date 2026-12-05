@@ -47,7 +47,7 @@ export function BusinessProfileTab({ profile, loading }: BusinessProfileTabProps
             Claimed Sole Proprietorship Configuration & Active Governance
           </h4>
           <p className="text-xs text-emerald-800 leading-relaxed">
-            DRAUGHTSMAN STUDIO operates as a confirmed Sole Proprietorship under <span className="font-semibold text-emerald-950">MOHAMMED MOSIN S</span> in the Republic of India.
+            Published officially under <span className="font-semibold text-emerald-950">DRAUGHTSMAN STUDIO</span> in the Republic of India.
             All 7 canonical platform policies, privacy notices, and statutory grievance channels (<span className="font-semibold">support@draughtsmanstudio.com</span>) are claimed and active.
           </p>
         </div>
@@ -76,9 +76,9 @@ export function BusinessProfileTab({ profile, loading }: BusinessProfileTabProps
               </p>
             </div>
             <div>
-              <span className="text-[10px] font-mono uppercase text-slate-400 font-semibold">Legal Proprietor</span>
+              <span className="text-[10px] font-mono uppercase text-slate-400 font-semibold">Publisher</span>
               <p className="font-semibold text-slate-800 text-sm mt-0.5">
-                {profile?.businessIdentity?.legalProprietor || 'MOHAMMED MOSIN S'}
+                {profile?.businessIdentity?.legalProprietor || 'DRAUGHTSMAN STUDIO'}
               </p>
             </div>
             <div>
@@ -90,7 +90,7 @@ export function BusinessProfileTab({ profile, loading }: BusinessProfileTabProps
             <div>
               <span className="text-[10px] font-mono uppercase text-slate-400 font-semibold">Legal Representation String</span>
               <p className="font-mono text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200/60 mt-1 leading-relaxed">
-                {profile?.businessIdentity?.legalRepresentation || 'DRAUGHTSMAN STUDIO — a sole proprietorship operated by MOHAMMED MOSIN S.'}
+                {profile?.businessIdentity?.legalRepresentation || 'DRAUGHTSMAN STUDIO — Official Publisher & Platform Operator.'}
               </p>
             </div>
           </div>

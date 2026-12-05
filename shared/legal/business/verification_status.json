@@ -12,11 +12,11 @@
     },
     {
       "key": "legalProprietor",
-      "value": "MOHAMMED MOSIN S",
+      "value": "DRAUGHTSMAN STUDIO",
       "status": "CONFIRMED",
-      "authority": "Master Implementation Prompt Section 2",
+      "authority": "Official Publisher Configuration",
       "blockingPublication": false,
-      "lastVerifiedAt": "2026-11-07T09:30:00Z"
+      "lastVerifiedAt": "2026-12-05T00:00:00Z"
     },
     {
       "key": "operatingBrand",
@@ -28,11 +28,11 @@
     },
     {
       "key": "legalRepresentation",
-      "value": "DRAUGHTSMAN STUDIO — a sole proprietorship operated by MOHAMMED MOSIN S.",
+      "value": "DRAUGHTSMAN STUDIO — Official Publisher & Platform Operator.",
       "status": "CONFIRMED",
-      "authority": "Master Implementation Prompt Section 2",
+      "authority": "Official Publisher Configuration",
       "blockingPublication": false,
-      "lastVerifiedAt": "2026-11-07T09:30:00Z"
+      "lastVerifiedAt": "2026-12-05T00:00:00Z"
     },
     {
       "key": "productName",

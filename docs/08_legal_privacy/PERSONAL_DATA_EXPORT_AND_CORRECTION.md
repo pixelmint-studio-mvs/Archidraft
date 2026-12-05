@@ -1,7 +1,7 @@
 # ARCHI DRAFT — Personal Data Export and Correction Architecture
 
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Product:** ARCHI DRAFT  
 **Engineering Phase:** Phase 2 (D1 Legal Database Foundation, Account Deletion & User Data Rights)  
 **Document Reference:** `docs/08_legal_privacy/PERSONAL_DATA_EXPORT_AND_CORRECTION.md`  

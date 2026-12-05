@@ -26,7 +26,7 @@ const String kAuthoritativeTermsAndConditionsContent = r'''
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **BUSINESS STRUCTURE:** Sole Proprietorship  
-**LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
+**PUBLISHER / LEGAL ENTITY:** DRAUGHTSMAN STUDIO  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **APPLICATION WEBSITE:** https://archidraft.draughtsmanstudio.com  
@@ -42,7 +42,7 @@ const String kAuthoritativeTermsAndConditionsContent = r'''
 ---
 
 > ### CONTRACTUAL NOTICE
-> These Terms and Conditions ("Terms", "Agreement") constitute a legally binding contract under the **Indian Contract Act, 1872** between you ("User", "you", "your") and **DRAUGHTSMAN STUDIO**, a sole proprietorship operated by **MOHAMMED MOSIN S** ("Archi Draft", "we", "us", "our").
+> These Terms and Conditions ("Terms", "Agreement") constitute a legally binding contract under the **Indian Contract Act, 1872** between you ("User", "you", "your") and **DRAUGHTSMAN STUDIO** ("Archi Draft", "we", "us", "our").
 > By accessing, registering for, or using the Archi Draft platform, web applications, or associated services, you affirmatively accept and agree to be bound by these Terms, our Privacy Policy, AI Usage Disclaimer, and Architectural & Engineering Disclaimer. If you do not agree to these Terms, you must immediately refrain from creating an account and cease using the platform.
 
 ---
@@ -158,7 +158,7 @@ const String kAuthoritativeTermsAndConditionsContent = r'''
 
 ## 10. DISCLAIMER OF PROFESSIONAL LIABILITY
 
-10.1. **No Professional Consultancy:** DRAUGHTSMAN STUDIO, its sole proprietor MOHAMMED MOSIN S, and Archi Draft do not provide licensed architectural or structural engineering services. All drawings, files, and communications transmitted via the platform must be independently approved by licensed professionals of record holding statutory registration under the Architects Act, 1972 or appropriate state engineering registers.
+10.1. **No Professional Consultancy:** DRAUGHTSMAN STUDIO and Archi Draft do not provide licensed architectural or structural engineering services. All drawings, files, and communications transmitted via the platform must be independently approved by licensed professionals of record holding statutory registration under the Architects Act, 1972 or appropriate state engineering registers.
 
 10.2. **Balanced Coordination Warranty:** While Archi Draft exercises reasonable skill and care in maintaining software availability and data integrity:
 - We do not warrant that drawing files will be uninterrupted or error-free under all CAD software versions.
@@ -193,7 +193,7 @@ const String kAuthoritativeTermsAndConditionsContent = r'''
 We reserve the right to revise these Terms to reflect technical updates, statutory changes, or business model enhancements. When changes are made, we will update the version number and provide notification through the platform.
 
 For inquiries regarding these Terms:
-- **Entity:** DRAUGHTSMAN STUDIO (Sole proprietorship of MOHAMMED MOSIN S)
+- **Publisher / Entity:** DRAUGHTSMAN STUDIO
 - **Email:** `support@draughtsmanstudio.com`
 ''';
 
@@ -203,7 +203,7 @@ const String kAuthoritativePrivacyPolicyContent = r'''
 # ARCHI DRAFT — PRIVACY POLICY & DATA PROTECTION NOTICE
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
-**DATA FIDUCIARY:** DRAUGHTSMAN STUDIO — a sole proprietorship operated by MOHAMMED MOSIN S  
+**DATA FIDUCIARY / PUBLISHER:** DRAUGHTSMAN STUDIO  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **PRODUCT / APPLICATION:** ARCHI DRAFT  
 **APPLICATION WEBSITE:** https://archidraft.draughtsmanstudio.com  
@@ -218,14 +218,14 @@ const String kAuthoritativePrivacyPolicyContent = r'''
 ---
 
 > ### PRIVACY COMMITMENT
-> DRAUGHTSMAN STUDIO, operated as a sole proprietorship by MOHAMMED MOSIN S ("Archi Draft", "we", "us", "our"), is committed to processing your personal data transparently, securely, and in accordance with Indian data protection legislation, including the **Digital Personal Data Protection Act, 2023 (DPDP Act)**, the **Information Technology Act, 2000 (IT Act)**, the **Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011 (SPDI Rules)**, and directions issued by the **Indian Computer Emergency Response Team (CERT-In)**.
+> DRAUGHTSMAN STUDIO ("Archi Draft", "we", "us", "our") is committed to processing your personal data transparently, securely, and in accordance with Indian data protection legislation, including the **Digital Personal Data Protection Act, 2023 (DPDP Act)**, the **Information Technology Act, 2000 (IT Act)**, the **Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011 (SPDI Rules)**, and directions issued by the **Indian Computer Emergency Response Team (CERT-In)**.
 
 ---
 
 ## 1. DATA FIDUCIARY IDENTITY
 
 For the purposes of the DPDP Act, 2023, the data fiduciary responsible for determining the purposes and means of processing personal data on Archi Draft is:
-- **Legal Entity:** DRAUGHTSMAN STUDIO (Sole proprietorship of MOHAMMED MOSIN S)
+- **Publisher / Legal Entity:** DRAUGHTSMAN STUDIO
 - **Primary Data Privacy Contact:** `support@draughtsmanstudio.com`
 - **Grievance Redressal Contact:** `support@draughtsmanstudio.com`
 - **Jurisdiction:** Republic of India
@@ -344,7 +344,7 @@ const String kAuthoritativeAiDisclaimerContent = r'''
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
-**LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
+**PUBLISHER:** DRAUGHTSMAN STUDIO  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **AI ASSISTANT BRAND:** PIXMINT BOT  
 **CONTACT EMAIL:** support@draughtsmanstudio.com  
@@ -361,7 +361,7 @@ const String kAuthoritativeAiDisclaimerContent = r'''
 Every measurement, structural calculation, and building code reference suggested by Pixmint Bot must be independently evaluated, verified, and stamped by a qualified and licensed human professional prior to construction or municipal filing.
 
 ## 2. LIMITATION OF LIABILITY
-DRAUGHTSMAN STUDIO and MOHAMMED MOSIN S assume no liability for calculation errors, structural defects, municipal permit rejections, or site accidents resulting from unverified reliance on Pixmint Bot suggestions.
+DRAUGHTSMAN STUDIO and Archi Draft assume no liability for calculation errors, structural defects, municipal permit rejections, or site accidents resulting from unverified reliance on Pixmint Bot suggestions.
 ''';
 
 /// Authoritative Engineering Disclaimer text sourced directly from
@@ -371,7 +371,7 @@ const String kAuthoritativeEngineeringDisclaimerContent = r'''
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
-**LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
+**PUBLISHER:** DRAUGHTSMAN STUDIO  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **CONTACT EMAIL:** support@draughtsmanstudio.com  
 **DOCUMENT VERSION:** 1.0.0  
@@ -381,7 +381,7 @@ const String kAuthoritativeEngineeringDisclaimerContent = r'''
 
 > ### IMPORTANT PROFESSIONAL SERVICES DISCLAIMER
 > Archi Draft is a technical workflow and educational collaboration portal, NOT a licensed architectural firm or structural engineering consultancy.
-> Neither DRAUGHTSMAN STUDIO nor MOHAMMED MOSIN S acts as an Architect of Record or Structural Engineer of Record for projects coordinated on the platform.
+> Neither DRAUGHTSMAN STUDIO nor Archi Draft acts as an Architect of Record or Structural Engineer of Record for projects coordinated on the platform.
 
 ## 1. PROFESSIONAL RESPONSIBILITY
 The consulting engineer or registered architect commissioning drafting deliverables remains solely responsible for soil testing, structural calculations, dead/live load sizing, and compliance with the National Building Code of India (NBC 2016) and municipal bye-laws.
@@ -397,7 +397,7 @@ const String kAuthoritativeCadOwnershipContent = r'''
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
-**LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
+**PUBLISHER:** DRAUGHTSMAN STUDIO  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **GOVERNING STATUTE:** Indian Copyright Act, 1957  
 **DOCUMENT VERSION:** 1.0.0  
@@ -425,7 +425,7 @@ const String kAuthoritativeRevisionPolicyContent = r'''
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
-**LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
+**PUBLISHER:** DRAUGHTSMAN STUDIO  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **DOCUMENT VERSION:** 1.0.0  
 **EFFECTIVE DATE:** 2026-10-24 (Active & Claimed)  
@@ -449,7 +449,7 @@ const String kAuthoritativeRefundPolicyContent = r'''
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
-**LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
+**PUBLISHER:** DRAUGHTSMAN STUDIO  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **DOCUMENT VERSION:** 1.0.0  
 **EFFECTIVE DATE:** 2026-10-24 (Active & Claimed)  

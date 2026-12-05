@@ -23,6 +23,7 @@ class AppShell extends ConsumerWidget {
     final role = ref.watch(currentUserRoleProvider);
 
     return profileAsync.when(
+      skipLoadingOnReload: true,
       loading: () => const Scaffold(
         body: AppLoadingIndicator(message: 'Loading application...'),
       ),

@@ -17,6 +17,7 @@ import '../../legal/presentation/widgets/account_deletion_dialog.dart';
 import '../../legal/data/authoritative_policy_content.dart';
 import '../../legal/providers/legal_providers.dart';
 import '../../payments/presentation/widgets/subscription_status_card.dart';
+import '../../../core/update/widgets/application_update_card.dart';
 
 // ---------------------------------------------------------------------------
 // BLUEPRINT GRID BACKGROUND PAINTER (40px unit from DESIGN.md)
@@ -69,10 +70,9 @@ class ProfileScreen extends ConsumerWidget {
       body: CustomPaint(
         painter: const _BlueprintGridBackgroundPainter(),
         child: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(userProfileProvider);
-          },
+          onRefresh: () => ref.refresh(userProfileProvider.future),
           child: profileAsync.when(
+            skipLoadingOnReload: true,
             loading: () => const AppLoadingIndicator(
               message: 'Loading draughtsman profile...',
             ),
@@ -166,6 +166,8 @@ class ProfileScreen extends ConsumerWidget {
                         ],
                         const SizedBox(height: AppSpacing.xl),
                         SubscriptionStatusCard(profile: profile),
+                        const SizedBox(height: AppSpacing.xl),
+                        const ApplicationUpdateCard(),
                         const SizedBox(height: AppSpacing.xl),
                         _buildLegalPrivacyCard(context, ref),
                         const SizedBox(height: AppSpacing.xxxl),
@@ -411,7 +413,7 @@ class ProfileScreen extends ConsumerWidget {
               subtitle: Text('Export your personal data or request corrections under Section 11/12 DPDPA.', style: AppTypography.bodySm),
               trailing: const Icon(Icons.chevron_right),
               contentPadding: EdgeInsets.zero,
-              onTap: () => context.push('/legal/center'),
+              onTap: () => context.push('/legal/center?tab=my-data'),
             ),
             const Divider(),
             ListTile(

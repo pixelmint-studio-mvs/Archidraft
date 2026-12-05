@@ -189,16 +189,48 @@ export default function LandingPage() {
         </div>
 
         {/* Telemetry Strip */}
-        <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200/90 shadow-xs text-xs font-mono text-slate-600">
+        <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200/90 shadow-xs text-xs font-mono text-slate-600 mb-8">
           <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
           <span>LATENCY: 14ms &bull; D1 DATABASE READY &bull; HONO WORKER ACTIVE</span>
+        </div>
+
+        {/* Official Windows Desktop App Download Strip */}
+        <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl p-5 soft-elevation flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-center sm:text-left">
+            <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#0453cd]">
+              Official Windows Desktop Edition &bull; Draughtsman Studio
+            </div>
+            <div className="text-sm font-bold text-slate-900 mt-0.5">
+              ARCHI DRAFT v1.2.0 (Windows 10/11 x64)
+            </div>
+            <div className="text-xs text-slate-500 mt-0.5">
+              Includes live in-app updates, Legal &amp; Privacy Center navigation fixes, and per-user setup.
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="https://archi-draft-worker.imserratex.workers.dev/api/public/downloads/windows-installer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0453cd] hover:bg-[#0344ab] text-white text-xs font-semibold font-mono transition-all shadow-xs"
+            >
+              Download Setup (.exe)
+              <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href="https://archidraft-app.pages.dev/download"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold font-mono transition-all"
+            >
+              Release Notes
+            </a>
+          </div>
         </div>
       </main>
 
       {/* Footer */}
       <footer className="w-full border-t border-slate-200/80 bg-white/70 py-6 text-center text-xs font-mono text-slate-500">
         <p className="uppercase tracking-wider">
-          UI/UX Design &amp; Product Experience crafted by PixelMint Studio MVS &bull; Draughtsman Studio
+          Published by Draughtsman Studio &bull; UI/UX Design &amp; Product Experience crafted by PixelMint Studio MVS
         </p>
       </footer>
     </div>

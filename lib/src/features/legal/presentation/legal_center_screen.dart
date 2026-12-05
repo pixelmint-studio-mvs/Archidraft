@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/app_state_widgets.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../profile/domain/user_role.dart';
+import '../../profile/providers/profile_providers.dart';
 import '../data/authoritative_policy_content.dart';
 import '../domain/account_deletion_request.dart';
 import '../domain/data_correction_request.dart';
@@ -43,16 +46,53 @@ class _LegalCenterScreenState extends ConsumerState<LegalCenterScreen>
     });
   }
 
+  @override
+  void didUpdateWidget(covariant LegalCenterScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextTab = widget.initialTabIndex.clamp(0, 4);
+    if (oldWidget.initialTabIndex != widget.initialTabIndex &&
+        _tabController.index != nextTab) {
+      _tabController.animateTo(nextTab);
+    }
+  }
+
   Future<void> _syncClaimedPoliciesIfNeeded() async {
     try {
       final user = ref.read(authStateChangesProvider).value;
       if (user == null) return;
+      final existingStatus = ref.read(userLegalStatusProvider).value;
+      if (existingStatus != null &&
+          !existingStatus.requiresAction &&
+          existingStatus.termsAccepted &&
+          existingStatus.privacyNoticeAcknowledged) {
+        return;
+      }
       final repo = ref.read(legalRepositoryProvider);
       await repo.claimAllActivePolicies();
       if (mounted) {
-        ref.invalidate(userLegalStatusProvider);
+        final _ = await ref.refresh(userLegalStatusProvider.future);
       }
     } catch (_) {}
+  }
+
+  void _handleBackNavigation(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    final role = ref.read(currentUserRoleProvider);
+    switch (role) {
+      case UserRole.student:
+        context.go('/student/profile');
+      case UserRole.draughtsman:
+        context.go('/draughtsman/profile');
+      case UserRole.admin:
+        context.go('/admin/profile');
+      case UserRole.engineer:
+      case UserRole.client:
+      case null:
+        context.go('/engineer/profile');
+    }
   }
 
   @override
@@ -92,9 +132,17 @@ class _LegalCenterScreenState extends ConsumerState<LegalCenterScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Keep userLegalStatusProvider subscribed across all Legal Center tabs
+    ref.watch(userLegalStatusProvider);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Back to Settings',
+          onPressed: () => _handleBackNavigation(context),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -429,7 +477,9 @@ class _LegalCenterScreenState extends ConsumerState<LegalCenterScreen>
       await repo.updateConsent(purpose: purpose, granted: newValue);
     }
 
-    ref.invalidate(userLegalStatusProvider);
+    if (mounted) {
+      final _ = await ref.refresh(userLegalStatusProvider.future);
+    }
   }
 
   // =========================================================================
@@ -1012,7 +1062,7 @@ class _LegalCenterScreenState extends ConsumerState<LegalCenterScreen>
                 ),
                 const Divider(height: 24),
                 _buildContactRow('Operating Brand', BusinessConfiguration.operatingBrand),
-                _buildContactRow('Legal Proprietor', BusinessConfiguration.legalProprietor),
+                _buildContactRow('Publisher', BusinessConfiguration.legalProprietor),
                 _buildContactRow('Business Structure', BusinessConfiguration.structure),
                 _buildContactRow('Product / Application', BusinessConfiguration.productName),
                 _buildContactRow('Official Application Site', BusinessConfiguration.applicationWebsite),

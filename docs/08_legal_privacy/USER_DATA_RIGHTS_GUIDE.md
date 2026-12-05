@@ -1,6 +1,6 @@
 # ARCHI DRAFT — User Data Rights & Privacy Controls Guide
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Product:** ARCHI DRAFT  
 **Phase:** 3 of 9 (Flutter Legal Center, Onboarding Consent & User Privacy Controls)  
 **Date:** November 2026  
@@ -81,9 +81,9 @@ Section 9 of the DPDP Act, 2023 sets strict obligations on data fiduciaries rega
 ## 5. Contact & Grievance Redressal
 
 Every user can view the authoritative contact vectors in Section 5 of the Legal Center:
-- **Data Fiduciary:** DRAUGHTSMAN STUDIO (Sole proprietorship of MOHAMMED MOSIN S)
+- **Data Fiduciary:** DRAUGHTSMAN STUDIO (Sole proprietorship of DRAUGHTSMAN STUDIO)
 - **Primary Privacy Support:** `support@draughtsmanstudio.com`
-- **Statutory Grievance Redressal:** `mosin@draughtsmanstudio.com`
+- **Statutory Grievance Redressal:** `support@draughtsmanstudio.com`
 - **Statutory Timelines:**
   - Acknowledgment within **48 hours**.
   - Final resolution within **30 calendar days** (§ 13 DPDP Act).

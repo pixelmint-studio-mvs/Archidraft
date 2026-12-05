@@ -57,6 +57,7 @@ class AdminShell extends StatelessWidget {
     if (location.startsWith('/admin/assignments')) return 2;
     if (location.startsWith('/admin/users')) return 3;
     if (location.startsWith('/admin/system')) return 4;
+    if (location.startsWith('/admin/profile')) return -1;
     return 0; // Default
   }
 

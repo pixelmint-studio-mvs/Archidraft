@@ -1,7 +1,7 @@
 # ARCHI DRAFT — Privacy Request and Legal Compliance API Reference
 
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Product:** ARCHI DRAFT  
 **Engineering Phase:** Phase 2 (D1 Legal Database Foundation, Account Deletion & User Data Rights)  
 **Document Reference:** `docs/08_legal_privacy/PRIVACY_REQUEST_API_REFERENCE.md`  
@@ -35,7 +35,7 @@ Retrieves the authoritative legal business identity, proprietor details, and ver
   "success": true,
   "business_profile": {
     "business_structure": "Sole Proprietorship",
-    "legal_proprietor": "MOHAMMED MOSIN S",
+    "legal_proprietor": "DRAUGHTSMAN STUDIO",
     "operating_brand": "DRAUGHTSMAN STUDIO",
     "product_name": "ARCHI DRAFT",
     "application_website": "https://archidraft.draughtsmanstudio.com",
@@ -45,7 +45,7 @@ Retrieves the authoritative legal business identity, proprietor details, and ver
     "grievance_email": "grievance@draughtsmanstudio.com",
     "address_status": "PENDING_VERIFICATION",
     "grievance_officer_status": "PENDING_VERIFICATION",
-    "provisional_notice": "DRAUGHTSMAN STUDIO is a provisional sole proprietorship operated by MOHAMMED MOSIN S."
+    "provisional_notice": "DRAUGHTSMAN STUDIO is a provisional sole proprietorship operated by DRAUGHTSMAN STUDIO."
   }
 }
 ```
@@ -181,7 +181,7 @@ Submits a formal request to correct sensitive profile fields (name, mobile, addr
 ```json
 {
   "field_name": "name",
-  "requested_value": "MOHAMMED MOSIN S",
+  "requested_value": "DRAUGHTSMAN STUDIO",
   "correction_reason": "Typographical error in legal registration surname"
 }
 ```
@@ -193,8 +193,8 @@ Submits a formal request to correct sensitive profile fields (name, mobile, addr
   "request": {
     "id": "cor_1731000000_ghi789",
     "field_name": "name",
-    "current_value": "Mohammed Mosin",
-    "requested_value": "MOHAMMED MOSIN S",
+    "current_value": "Studio Member",
+    "requested_value": "DRAUGHTSMAN STUDIO",
     "status": "PENDING"
   }
 }

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/update/app_update_service.dart';
+import '../../../core/update/widgets/live_update_banner.dart';
+import '../../../core/update/widgets/live_update_dialog.dart';
 import '../../../shared/widgets/blueprint_background.dart';
 import '../../../shared/widgets/draughtsman_brand_signature.dart';
 import '../../../shared/widgets/hexagonal_monogram_3d_viewer.dart';
@@ -59,8 +63,12 @@ class _LandingScreenState extends State<LandingScreen>
       backgroundColor: AppColors.background,
       body: BlueprintBackground(
         child: SafeArea(
-          child: Stack(
+          child: Column(
             children: [
+              const LiveUpdateBanner(),
+              Expanded(
+                child: Stack(
+                  children: [
               // ── Atmospheric Architectural Construction Lines ──
               Positioned.fill(
                 child: CustomPaint(
@@ -138,7 +146,12 @@ class _LandingScreenState extends State<LandingScreen>
                             // ── Live Stats Bento Grid ──
                             const _StatsBentoGrid(),
 
-                            const SizedBox(height: 48),
+                            const SizedBox(height: 28),
+
+                            // ── Official Windows Desktop Download / Update Card ──
+                            const _DesktopAppDownloadSection(),
+
+                            const SizedBox(height: 36),
 
                             // ── Footer Credit ──
                             const _FooterCredit(),
@@ -157,6 +170,9 @@ class _LandingScreenState extends State<LandingScreen>
                     ? AppSpacing.marginDesktop
                     : AppSpacing.marginMobile,
                 child: const _LoginCircularIconButton(),
+              ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -429,6 +445,152 @@ class _StatCard extends StatelessWidget {
                 child: trailing!,
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Official Windows Desktop Download & Live Update Card at the bottom of LandingScreen.
+class _DesktopAppDownloadSection extends ConsumerWidget {
+  const _DesktopAppDownloadSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final release =
+        ref.watch(appUpdateProvider).value ?? AppReleaseInfo.fallback();
+    final isDesktopShell = release.isElectronDesktop;
+    final hasUpdate = release.isUpdateAvailable;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.55),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D1C32).withValues(alpha: 0.04),
+            offset: const Offset(0, 4),
+            blurRadius: 16,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.secondary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  hasUpdate
+                      ? Icons.system_update_alt_rounded
+                      : Icons.desktop_windows_rounded,
+                  size: 22,
+                  color: AppColors.secondary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hasUpdate
+                          ? 'LIVE DESKTOP UPDATE AVAILABLE'
+                          : (isDesktopShell
+                              ? 'OFFICIAL WINDOWS DESKTOP ACTIVE'
+                              : 'WINDOWS DESKTOP APPLICATION'),
+                      style: AppTypography.labelMonoSm.copyWith(
+                        color: AppColors.secondary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      hasUpdate
+                          ? 'Upgrade ARCHI DRAFT to v${release.latestVersion}'
+                          : 'ARCHI DRAFT v${release.latestVersion} • ${release.publisher}',
+                      style: AppTypography.bodyMd.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      hasUpdate
+                          ? 'Installed: ${release.installedDesktopVersion != null ? 'v${release.installedDesktopVersion}' : 'Older version'} • Download & update directly inside the app.'
+                          : (isDesktopShell
+                              ? 'Official 64-bit Windows Studio Edition published by ${release.publisher}.'
+                              : 'Windows 10/11 (x64 • ${release.formattedSizeMb}) • Per-user installer by ${release.publisher} (no admin prompt required).'),
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (!isDesktopShell || hasUpdate) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor:
+                      hasUpdate ? Colors.white : AppColors.secondary,
+                  backgroundColor:
+                      hasUpdate ? AppColors.secondary : Colors.transparent,
+                  side: const BorderSide(color: AppColors.secondary),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(AppSpacing.radiusDefault),
+                  ),
+                ),
+                onPressed: () => LiveUpdateDialog.show(context, release),
+                icon: Icon(
+                  hasUpdate
+                      ? Icons.system_update_alt_rounded
+                      : Icons.download_rounded,
+                  size: 18,
+                ),
+                label: Text(
+                  hasUpdate
+                      ? 'Update Installed App to v${release.latestVersion} (.exe)'
+                      : 'Download Windows Setup v${release.latestVersion} (.exe)',
+                  style: AppTypography.buttonText.copyWith(
+                    color: hasUpdate ? Colors.white : AppColors.secondary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'First-run tip: If Windows SmartScreen displays "Windows protected your PC", click More info -> Run anyway.',
+              style: AppTypography.bodySm.copyWith(
+                fontSize: 11,
+                color: AppColors.outline,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ],
       ),
     );

@@ -5,6 +5,7 @@ import '../../../../core/constants/app_breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/update/widgets/live_update_banner.dart';
 import '../../../auth/domain/user_profile.dart';
 import '../../../pixmint_bot/presentation/launcher/pixmint_bot_launcher.dart';
 import 'app_bottom_nav.dart';
@@ -85,7 +86,12 @@ class ResponsiveScaffold extends ConsumerWidget {
                 background,
                 SafeArea(
                   bottom: false,
-                  child: body,
+                  child: Column(
+                    children: [
+                      const LiveUpdateBanner(),
+                      Expanded(child: body),
+                    ],
+                  ),
                 ),
                 if (showBotLauncher)
                   const Positioned(
@@ -120,6 +126,7 @@ class ResponsiveScaffold extends ConsumerWidget {
                       child: Column(
                         children: [
                           AppTopBar(profile: profile),
+                          const LiveUpdateBanner(),
                           Expanded(child: body),
                         ],
                       ),
@@ -185,13 +192,20 @@ class ResponsiveScaffold extends ConsumerWidget {
               background,
               SafeArea(
                 bottom: false,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: AppBreakpoints.maxContentWidth,
+                child: Column(
+                  children: [
+                    const LiveUpdateBanner(),
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: AppBreakpoints.maxContentWidth,
+                          ),
+                          child: body,
+                        ),
+                      ),
                     ),
-                    child: body,
-                  ),
+                  ],
                 ),
               ),
               // Reference Design System Signature Footer

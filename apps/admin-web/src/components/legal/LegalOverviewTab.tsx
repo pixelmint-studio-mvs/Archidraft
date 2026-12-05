@@ -72,7 +72,7 @@ export function LegalOverviewTab({ stats, loading, onNavigateTab }: LegalOvervie
               DRAUGHTSMAN STUDIO Legal Compliance & Data Rights Center
             </h2>
             <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-              Proprietor: <span className="font-semibold text-white">MOHAMMED MOSIN S</span>. Physical establishment address and formal Grievance Officer appointment remain{' '}
+              Publisher: <span className="font-semibold text-white">DRAUGHTSMAN STUDIO</span>. Physical establishment address and formal Grievance Officer appointment remain{' '}
               <span className="text-amber-300 font-semibold underline decoration-amber-400/50">PENDING_VERIFICATION</span>. No legal compliance certification is claimed.
             </p>
           </div>

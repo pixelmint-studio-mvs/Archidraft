@@ -1,6 +1,6 @@
 # ARCHI DRAFT — Flutter Legal Center Implementation & Navigation Guide
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Product:** ARCHI DRAFT  
 **Phase:** 3 of 9 (Flutter Legal Center, Onboarding Consent & User Privacy Controls)  
 **Date:** November 2026  
@@ -80,8 +80,8 @@ The Legal Center screen is architected into 5 distinct, responsive sections:
 ├─────────────────────────────────────────────────────────────┤
 │ 5. Help, Grievance & Statutory Compliance                   │
 │    - Data Fiduciary: DRAUGHTSMAN STUDIO                     │
-│    - Legal Proprietor: MOHAMMED MOSIN S                     │
-│    - Grievance Officer: mosin@draughtsmanstudio.com         │
+│    - Legal Proprietor: DRAUGHTSMAN STUDIO                     │
+│    - Grievance Officer: support@draughtsmanstudio.com         │
 │    - Support Email: support@draughtsmanstudio.com           │
 │    - Response Timeline: Acknowledged within 48h, resolved   │
 │      within 30 calendar days (§ 13 DPDPA)                   │
@@ -116,5 +116,5 @@ The Legal Center is designed to be fully functional even in complete offline sce
    - If the backend is unreachable or returns placeholder content, `LegalRepository.getAllCanonicalDocuments()` transparently serves the authoritative offline documents.
 2. **Business Configuration Invariants:**
    - Centralized in `lib/src/features/legal/data/business_configuration.dart`.
-   - Legal proprietor (MOHAMMED MOSIN S), brand (DRAUGHTSMAN STUDIO), and grievance email (`mosin@draughtsmanstudio.com`) are hardcoded constants that cannot be corrupted by external network failures.
+   - Legal proprietor, brand (DRAUGHTSMAN STUDIO), and grievance email (`support@draughtsmanstudio.com`) are hardcoded constants that cannot be corrupted by external network failures.
 

@@ -66,7 +66,7 @@ class _ArchiDraftAppState extends ConsumerState<ArchiDraftApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && !_isRunningInTest) {
-      _syncLivePortalConfig(forceInvalidate: true);
+      _syncLivePortalConfig();
     }
   }
 

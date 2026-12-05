@@ -1,7 +1,7 @@
 # ARCHI DRAFT | CANONICAL LEGAL DOCUMENT REGISTER
 
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Product:** ARCHI DRAFT  
 **Phase:** 1 of 9 — Legal Document Registry  
 **Registry Version:** 1.0.0  

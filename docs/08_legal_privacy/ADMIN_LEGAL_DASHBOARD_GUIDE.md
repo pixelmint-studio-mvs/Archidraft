@@ -1,6 +1,6 @@
 # ARCHI DRAFT — Admin Legal Compliance Dashboard & Audit Center Guide
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Product:** ARCHI DRAFT  
 **Phase:** 4 of 9 (Next.js Admin Legal Compliance Dashboard & Audit Center)  
 **Date:** November 2026  
@@ -53,7 +53,7 @@ The badge indicator dynamically fetches `adminApi.getLegalStats()` every 30 seco
 The Legal Compliance Dashboard is organized into 11 tabbed operational views:
 
 ### 3.1 Overview Tab (`LegalOverviewTab.tsx`)
-- **Executive Advisory Banner:** Discloses provisional Sole Proprietorship status of MOHAMMED MOSIN S, highlights pending physical address and Grievance Officer appointment verification, and disclaims automatic legal certification.
+- **Executive Advisory Banner:** Discloses provisional Sole Proprietorship status of DRAUGHTSMAN STUDIO, highlights pending physical address and Grievance Officer appointment verification, and disclaims automatic legal certification.
 - **Top KPI Cards:**
   1. *Canonical Instruments:* Total registered documents vs published effective count.
   2. *Action Required:* Real-time sum of pending deletions, exports, corrections, guardians, refunds, and grievances.
@@ -64,11 +64,11 @@ The Legal Compliance Dashboard is organized into 11 tabbed operational views:
 ### 3.2 Business Profile Tab (`BusinessProfileTab.tsx`)
 - Displays confirmed business identity:
   * Operating Brand: **DRAUGHTSMAN STUDIO**
-  * Legal Proprietor: **MOHAMMED MOSIN S**
+  * Legal Proprietor: **DRAUGHTSMAN STUDIO**
   * Structure: **Sole Proprietorship**
   * Product: **ARCHI DRAFT**
   * Digital Properties: `https://archidraft.draughtsmanstudio.com` & `https://draughtsmanstudio.com`
-  * Contact Vectors: `mosin@draughtsmanstudio.com` & `support@draughtsmanstudio.com`
+  * Contact Vectors: `support@draughtsmanstudio.com` & `support@draughtsmanstudio.com`
 - Highlights **Unresolved Verification Gates**:
   * Physical Business Address: `PENDING_VERIFICATION` (Warning: website URLs must never be published as physical addresses).
   * Formal Grievance Officer Appointment: `PENDING_VERIFICATION` (Formal statutory order under IT Rules pending execution).

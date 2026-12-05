@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.draughtsmanstudio" "\0"
-            VALUE "FileDescription", "archi_draft" "\0"
+            VALUE "CompanyName", "Draughtsman Studio" "\0"
+            VALUE "FileDescription", "ARCHI DRAFT — Draughtsman Studio" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "archi_draft" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.draughtsmanstudio. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Draughtsman Studio. All rights reserved." "\0"
             VALUE "OriginalFilename", "archi_draft.exe" "\0"
-            VALUE "ProductName", "archi_draft" "\0"
+            VALUE "ProductName", "ARCHI DRAFT" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

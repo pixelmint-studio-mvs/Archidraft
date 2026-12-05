@@ -1,7 +1,7 @@
 # ARCHI DRAFT | CANONICAL LEGAL SYSTEM ARCHITECTURE
 
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Publisher:** DRAUGHTSMAN STUDIO  
 **Business Structure:** Sole Proprietorship  
 **Product:** ARCHI DRAFT  
 **Version:** 1.0.0  
@@ -65,13 +65,13 @@ shared/legal/
 
 ### Confirmed Information
 - **Business Structure:** Sole Proprietorship
-- **Legal Proprietor:** MOHAMMED MOSIN S
+- **Publisher:** DRAUGHTSMAN STUDIO
 - **Operating Brand:** DRAUGHTSMAN STUDIO
 - **Product Name:** ARCHI DRAFT
 - **Websites:** `https://archidraft.draughtsmanstudio.com` | `https://draughtsmanstudio.com`
 - **Grievance Contact:** `support@draughtsmanstudio.com`
 - **Customer Support & Privacy Contact:** `support@draughtsmanstudio.com`
-- **Legal Identity Representation:** `DRAUGHTSMAN STUDIO — a sole proprietorship operated by MOHAMMED MOSIN S.`
+- **Legal Identity Representation:** `DRAUGHTSMAN STUDIO — Official Publisher & Platform Operator.`
 
 ### Explicitly Unverified Fields (Marked `PENDING_VERIFICATION`)
 1. **Physical Business Address:** Marked `PENDING_VERIFICATION`. Under Consumer Protection (E-Commerce) Rules, 2020 and IT Intermediary Rules, an official establishment address is required for production e-commerce. Website URLs must never be published or substituted for a physical address.

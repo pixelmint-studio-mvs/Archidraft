@@ -4,10 +4,10 @@ library;
 
 class BusinessConfiguration {
   static const String structure = 'Sole Proprietorship';
-  static const String legalProprietor = 'MOHAMMED MOSIN S';
+  static const String legalProprietor = 'DRAUGHTSMAN STUDIO';
   static const String operatingBrand = 'DRAUGHTSMAN STUDIO';
   static const String legalRepresentation =
-      'DRAUGHTSMAN STUDIO — a sole proprietorship operated by MOHAMMED MOSIN S.';
+      'DRAUGHTSMAN STUDIO — Official Publisher & Platform Operator.';
 
   static const String productName = 'ARCHI DRAFT';
   static const String productDescription =
@@ -33,8 +33,8 @@ class BusinessConfiguration {
   // Grievance Officer Status
   static const String grievanceOfficerStatus = 'CLAIMED';
   static const String grievanceOfficerFormalAppointmentStatus = 'CLAIMED';
-  static const String grievanceOfficerName = 'MOHAMMED MOSIN S';
-  static const String grievanceOfficerDesignation = 'Sole Proprietor & Grievance Redressal Desk';
+  static const String grievanceOfficerName = 'DRAUGHTSMAN STUDIO';
+  static const String grievanceOfficerDesignation = 'Grievance Redressal Desk — Draughtsman Studio';
   static const String? grievanceOfficerAppointmentDate = '2026-10-24';
   static const String grievanceOfficerEmail = 'support@draughtsmanstudio.com';
   static const String grievanceOfficerNote =

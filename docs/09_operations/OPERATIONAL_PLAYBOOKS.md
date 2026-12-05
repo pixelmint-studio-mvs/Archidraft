@@ -4,7 +4,7 @@
 **Document Reference:** `DOC-OPS-LEGAL-2026-V1`  
 **Operating Brand:** DRAUGHTSMAN STUDIO  
 **Product:** ARCHI DRAFT  
-**Legal Proprietor:** MOHAMMED MOSIN S (Sole Proprietorship)  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO (Sole Proprietorship)  
 **Governance Framework:** DPDP Act 2023, IT Act 2000, IT (SPDI) Rules 2011, CERT-In Direction No. 20(3)/2022, CGST Act 2017 Sec 36, Income Tax Act 1961 Sec 44AA, Architects Act 1972 Sec 37  
 **Operational Status:** Canonical Implementation Baseline  
 **Assigned Roles Policy:** Roles lacking formal employment appointment or power of attorney are designated `PENDING_ASSIGNMENT` (interim coverage by Studio Administrator / Proprietor).
@@ -31,7 +31,7 @@
 | **14** | Automated Data Retention & Deletion Ledger Audit | DPDP Act Sec 8(7); Income Tax Sec 44AA | Systems Lead (`PENDING_ASSIGNMENT`) / Admin | Quarterly Scheduled Audit |
 | **15** | Cross-Border Data Transfer Assessment & Restrictions | DPDP Act Sec 16; Central Govt Notifications | Privacy Officer (`PENDING_ASSIGNMENT`) | Prior to Vendor Onboarding |
 | **16** | PIXMINT BOT Content Violation & Session Purge | DPDP Act Sec 6; IT Intermediary Rules 2021 | Studio Administrator | 2 Hours (Emergency Purge) |
-| **17** | Annual Legal Document Review & Entity Status Audit | Companies Act / Shops & Est. / Sole Prop | Legal Proprietor (MOHAMMED MOSIN S) | Annual (Every October) |
+| **17** | Annual Legal Document Review & Entity Status Audit | Companies Act / Shops & Est. / Sole Prop | Legal Proprietor | Annual (Every October) |
 
 ---
 
@@ -173,7 +173,7 @@
 
 ### PLAYBOOK 10: Architectural & Structural Liability Incident Response
 - **Objective:** Address structural defect notifications, drawing errors, or safety incident claims while enforcing the statutory disclaimer that DRAUGHTSMAN STUDIO does not practice engineering.
-- **Role Assignment:** Grievance Officer (`PENDING_ASSIGNMENT`) & Legal Proprietor (MOHAMMED MOSIN S).
+- **Role Assignment:** Grievance Officer (`PENDING_ASSIGNMENT`) & Legal Proprietor.
 - **Procedure:**
   1. Receive incident report alleging drawing defect or structural variance.
   2. Immediately issue formal notice re-affirming Section 4 of Terms and Conditions and Section 2 of Architectural & Engineering Disclaimer: ARCHI DRAFT operates solely as a digital drafting facilitation portal; the licensed Engineer of Record bears sole legal and structural certification responsibility under the Architects Act 1972 and State Building Bye-laws.
@@ -227,9 +227,9 @@
 
 ### PLAYBOOK 13: User Privacy Grievance Escalation to Appellate / DPBI
 - **Objective:** Resolve user privacy complaints and statutory data rights grievances within mandatory timeframes under IT (SPDI) Rules 2011 and DPDP Act Sec 13.
-- **Role Assignment:** Grievance Officer (`PENDING_ASSIGNMENT`, interim: MOHAMMED MOSIN S).
+- **Role Assignment:** Grievance Officer (`PENDING_ASSIGNMENT`, interim: DRAUGHTSMAN STUDIO).
 - **Procedure:**
-  1. Grievance received at `mosin@draughtsmanstudio.com` or submitted via Admin Helpdesk.
+  1. Grievance received at `support@draughtsmanstudio.com` or submitted via Admin Helpdesk.
   2. Acknowledge grievance within **24 hours** with unique ticket tracking number.
   3. Investigate issue with relevant engineering and administrative leads.
   4. Render formal written resolution within **15 calendar days** of receipt.
@@ -282,17 +282,17 @@
 
 ### PLAYBOOK 17: Annual Legal Document Review & Entity Status Audit
 - **Objective:** Conduct annual comprehensive audit of Draughtsman Studio legal identity, operational brand, physical address, and statutory designations.
-- **Role Assignment:** Legal Proprietor (MOHAMMED MOSIN S) & External Legal Counsel.
+- **Role Assignment:** Legal Proprietor & External Legal Counsel.
 - **Procedure:**
   1. Every October, review the authoritative legal business register:
-     - Proprietor Name: MOHAMMED MOSIN S.
+     - Proprietor Name: DRAUGHTSMAN STUDIO.
      - Business Structure: Sole Proprietorship.
      - Operating Brand: DRAUGHTSMAN STUDIO.
      - Product Name: ARCHI DRAFT.
      - Verified Domains: `archidraft.draughtsmanstudio.com`, `draughtsmanstudio.com`.
      - Support Email: `support@draughtsmanstudio.com`.
      - Privacy Email: `support@draughtsmanstudio.com`.
-     - Grievance Email: `mosin@draughtsmanstudio.com`.
+     - Grievance Email: `support@draughtsmanstudio.com`.
   2. Audit status of pending verifications:
      - Physical registered address status (`PENDING_VERIFICATION` until commercial lease / utility bill is formally vetted).
      - Formal Grievance Officer appointment status (`PENDING_VERIFICATION` until formal appointment order executed).

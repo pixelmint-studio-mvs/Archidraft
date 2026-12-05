@@ -2,7 +2,7 @@
 
 **System:** ARCHI DRAFT Legal & Compliance Infrastructure  
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Business Structure:** Sole Proprietorship  
 **Phase:** 1 of 9 — Centralized Business Configuration & Legal Document System  
 **Date:** November 2026  
@@ -72,10 +72,10 @@ Prior to Phase 1, business identification details and legal documents were fragm
 ### 3.2. Business Identity Configuration (`shared/legal/business/`)
 - `business_profile.json`: Contains authoritative business data.
   - Structure: `Sole Proprietorship`
-  - Proprietor: `MOHAMMED MOSIN S`
+  - Proprietor: `DRAUGHTSMAN STUDIO`
   - Brand: `DRAUGHTSMAN STUDIO`
   - Product: `ARCHI DRAFT`
-  - Contacts: `mosin@draughtsmanstudio.com` (Grievance), `support@draughtsmanstudio.com` (Support & Privacy)
+  - Contacts: `support@draughtsmanstudio.com` (Grievance), `support@draughtsmanstudio.com` (Support & Privacy)
   - Websites: `https://archidraft.draughtsmanstudio.com`, `https://draughtsmanstudio.com`
   - Address: `PENDING_VERIFICATION`
   - Grievance Officer: `PENDING_VERIFICATION`

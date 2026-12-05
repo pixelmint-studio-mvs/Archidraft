@@ -55,10 +55,65 @@ import '../../features/payments/presentation/annual_membership_screen.dart';
 /// - Not logged in → /login
 /// - Logged in but email not verified → /verify-email
 /// - Logged in and verified → Role-specific dashboard
+int parseLegalCenterTabIndex(String? raw) {
+  if (raw == null || raw.isEmpty) return 0;
+  final normalized = raw.trim().toLowerCase();
+  final parsedInt = int.tryParse(normalized);
+  if (parsedInt != null) {
+    return parsedInt.clamp(0, 4);
+  }
+  switch (normalized) {
+    case 'documents':
+    case 'library':
+      return 0;
+    case 'consents':
+    case 'consent':
+      return 1;
+    case 'my-data':
+    case 'personal-data':
+    case 'data':
+      return 2;
+    case 'deletion':
+    case 'delete':
+      return 3;
+    case 'help':
+    case 'grievance':
+      return 4;
+    default:
+      return 0;
+  }
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final authNotifier = _GoRouterAuthNotifier(ref);
+  ref.onDispose(authNotifier.dispose);
+
   return GoRouter(
     initialLocation: '/landing',
-    refreshListenable: _GoRouterAuthNotifier(ref),
+    refreshListenable: authNotifier,
+    errorBuilder: (context, state) => Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.explore_off_outlined, size: 48),
+              const SizedBox(height: 12),
+              Text(
+                'Page not found: ${state.uri.path}',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => context.go('/'),
+                child: const Text('Return to Workspace'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
     redirect: (context, state) {
       final currentPath = state.matchedLocation;
       final authState = ref.read(authStateChangesProvider);
@@ -163,11 +218,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // Enforce legal policy acceptance (Terms & Conditions)
       final legalStatusAsync = ref.read(userLegalStatusProvider);
+      final cachedLegalStatus = legalStatusAsync.value;
+      final isSessionAlreadyCompliant =
+          authNotifier.isUserVerifiedCompliant(user.uid) ||
+          (cachedLegalStatus != null &&
+              cachedLegalStatus.userId.isNotEmpty &&
+              !cachedLegalStatus.missingMandatoryDocs &&
+              !cachedLegalStatus.requiresAction);
 
-      // 1. While legal status is unresolved (loading or network/server error),
+      // 1. While legal status is unresolved on initial entry (loading or network/server error),
       // do NOT grant normal protected workspace access. Hold the user on /legal/onboarding
       // where the explicit loading or recoverable error UI is presented.
+      // Once a session has already verified legal compliance, background refreshes/reloads
+      // (such as opening /legal/center or toggling optional consents) must NOT bounce the user
+      // through /legal/onboarding back to the Home dashboard.
       if (legalStatusAsync.isLoading || legalStatusAsync.hasError) {
+        if (isSessionAlreadyCompliant && currentPath != '/legal/onboarding') {
+          return null;
+        }
         if (role == UserRole.admin && currentPath.startsWith('/admin')) {
           return null; // Admin recovery operations permitted
         }
@@ -473,6 +541,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               icon: Icons.settings_system_daydream_outlined,
             ),
           ),
+          GoRoute(
+            path: '/admin/profile',
+            builder: (context, state) => const ProfileScreen(),
+          ),
           // -- STUDENT ROUTES --
           GoRoute(
             path: '/student/dashboard',
@@ -564,7 +636,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/legal/center',
-        builder: (context, state) => const LegalCenterScreen(),
+        builder: (context, state) {
+          final tab = state.uri.queryParameters['tab'];
+          return LegalCenterScreen(
+            initialTabIndex: parseLegalCenterTabIndex(tab),
+          );
+        },
       ),
       GoRoute(
         path: '/subscription',
@@ -581,13 +658,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 /// A [ChangeNotifier] that triggers GoRouter refresh when auth state or profile changes.
 class _GoRouterAuthNotifier extends ChangeNotifier {
   _GoRouterAuthNotifier(this._ref) {
-    _ref.listen(authStateChangesProvider, (_, _) {
+    _syncLegalCompliance(_ref.read(userLegalStatusProvider));
+
+    _ref.listen(authStateChangesProvider, (_, next) {
+      final uid = next.value?.uid;
+      if (uid == null || uid != _compliantUid) {
+        _compliantUid = null;
+      }
       notifyListeners();
     });
     _ref.listen(userProfileProvider, (_, _) {
       notifyListeners();
     });
-    _ref.listen(userLegalStatusProvider, (_, _) {
+    _ref.listen<AsyncValue<dynamic>>(userLegalStatusProvider, (_, next) {
+      _syncLegalCompliance(next);
       notifyListeners();
     });
     _ref.listen(preLoginTermsProvider, (_, _) {
@@ -599,6 +683,25 @@ class _GoRouterAuthNotifier extends ChangeNotifier {
   }
 
   final Ref _ref;
+  String? _compliantUid;
+
+  bool isUserVerifiedCompliant(String uid) =>
+      uid.isNotEmpty && _compliantUid == uid;
+
+  void _syncLegalCompliance(AsyncValue<dynamic> next) {
+    if (!next.hasValue || next.value == null) return;
+    final status = next.value;
+    final activeUid = _ref.read(authStateChangesProvider).value?.uid;
+    if (activeUid == null || activeUid.isEmpty) {
+      _compliantUid = null;
+      return;
+    }
+    if (status.missingMandatoryDocs == true || status.requiresAction == true) {
+      _compliantUid = null;
+    } else if (status.userId == activeUid || (status.userId as String).isNotEmpty) {
+      _compliantUid = activeUid;
+    }
+  }
 }
 
 

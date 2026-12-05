@@ -22,6 +22,7 @@ final currentUserRoleProvider = Provider<UserRole?>((ref) {
   final profileAsync = ref.watch(userProfileProvider);
   
   return profileAsync.when(
+    skipLoadingOnReload: true,
     data: (profile) => UserRole.fromString(profile?.role),
     loading: () => null,
     error: (e, _) => null,
@@ -34,9 +35,12 @@ final currentUserRoleProvider = Provider<UserRole?>((ref) {
 
 final isProfileCompleteProvider = Provider<bool>((ref) {
   final profileAsync = ref.watch(userProfileProvider);
-  return profileAsync.maybeWhen(
-    data: (profile) => profile != null && ProfileRepository.isProfileComplete(profile),
-    orElse: () => false,
+  return profileAsync.when(
+    skipLoadingOnReload: true,
+    data: (profile) =>
+        profile != null && ProfileRepository.isProfileComplete(profile),
+    loading: () => false,
+    error: (_, _) => false,
   );
 });
 

@@ -1,11 +1,11 @@
 {
   "name": "archidraft-desktop-win",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "ARCHI DRAFT by Draughtsman Studio — Official Windows Desktop Application",
   "main": "src/main.js",
   "private": true,
   "author": {
-    "name": "Draughtsman Studio (MOHAMMED MOSIN S)",
+    "name": "Draughtsman Studio",
     "email": "support@draughtsmanstudio.com",
     "url": "https://draughtsmanstudio.com"
   },
@@ -19,7 +19,7 @@
   "build": {
     "appId": "com.draughtsmanstudio.archidraft.desktop",
     "productName": "ARCHI DRAFT",
-    "copyright": "Copyright © 2026 Draughtsman Studio (MOHAMMED MOSIN S)",
+    "copyright": "Copyright © 2026 Draughtsman Studio",
     "asar": true,
     "compression": "maximum",
     "electronLanguages": [
@@ -47,7 +47,7 @@
     "win": {
       "icon": "assets/app_icon.ico",
       "requestedExecutionLevel": "asInvoker",
-      "legalTrademarks": "ARCHI DRAFT and Draughtsman Studio are trademarks of MOHAMMED MOSIN S",
+      "legalTrademarks": "ARCHI DRAFT and Draughtsman Studio are trademarks of Draughtsman Studio",
       "signAndEditExecutable": true,
       "verifyUpdateCodeSignature": false,
       "target": [

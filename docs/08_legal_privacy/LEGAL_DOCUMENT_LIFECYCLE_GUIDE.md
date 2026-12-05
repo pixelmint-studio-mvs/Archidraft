@@ -1,6 +1,6 @@
 # ARCHI DRAFT — Legal Document Lifecycle & Publication Safeguards Guide
 **Operating Brand:** DRAUGHTSMAN STUDIO  
-**Legal Proprietor:** MOHAMMED MOSIN S  
+**Legal Proprietor:** DRAUGHTSMAN STUDIO  
 **Product:** ARCHI DRAFT  
 **Phase:** 4 of 9 (Next.js Admin Legal Compliance Dashboard & Audit Center)  
 **Date:** November 2026  

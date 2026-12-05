@@ -117,7 +117,7 @@ const CANONICAL_EFFECTIVE_POLICIES: Array<{
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
 **BUSINESS STRUCTURE:** Sole Proprietorship  
-**LEGAL PROPRIETOR:** MOHAMMED MOSIN S  
+**PUBLISHER:** DRAUGHTSMAN STUDIO  
 **OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **PRODUCT / PLATFORM:** ARCHI DRAFT  
 **GRIEVANCE CONTACT:** support@draughtsmanstudio.com  
@@ -127,7 +127,7 @@ const CANONICAL_EFFECTIVE_POLICIES: Array<{
 
 ---
 
-These Terms and Conditions constitute a legally binding contract under the Indian Contract Act, 1872 between you and DRAUGHTSMAN STUDIO, a sole proprietorship operated by MOHAMMED MOSIN S. By accessing, registering for, or using Archi Draft, you affirmatively accept and agree to be bound by these Terms, our Privacy Policy, Pixmint Bot & AI Usage Disclaimer, Architectural & Engineering Disclaimer, CAD Ownership Framework, Revision Policy, and Cancellation & Refund Policy.`,
+These Terms and Conditions constitute a legally binding contract under the Indian Contract Act, 1872 between you and DRAUGHTSMAN STUDIO. By accessing, registering for, or using Archi Draft, you affirmatively accept and agree to be bound by these Terms, our Privacy Policy, Pixmint Bot & AI Usage Disclaimer, Architectural & Engineering Disclaimer, CAD Ownership Framework, Revision Policy, and Cancellation & Refund Policy.`,
   },
   {
     id: 'doc-priv-v1',
@@ -139,7 +139,7 @@ These Terms and Conditions constitute a legally binding contract under the India
     content: `# ARCHI DRAFT — PRIVACY POLICY & DATA PROTECTION NOTICE
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
-**DATA FIDUCIARY:** DRAUGHTSMAN STUDIO — Sole Proprietorship of MOHAMMED MOSIN S  
+**DATA FIDUCIARY / PUBLISHER:** DRAUGHTSMAN STUDIO  
 **PRIVACY CONTACT:** support@draughtsmanstudio.com  
 **GRIEVANCE REDRESSAL:** support@draughtsmanstudio.com  
 **JURISDICTION:** Republic of India  
@@ -159,7 +159,7 @@ DRAUGHTSMAN STUDIO processes personal data transparently and securely under the 
     content: `# ARCHI DRAFT — PIXMINT BOT & ARTIFICIAL INTELLIGENCE USAGE DISCLAIMER
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
-**OPERATING BRAND:** DRAUGHTSMAN STUDIO (MOHAMMED MOSIN S)  
+**PUBLISHER / OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **AI ASSISTANT BRAND:** PIXMINT BOT  
 **CONTACT EMAIL:** support@draughtsmanstudio.com  
 **DOCUMENT VERSION:** 1.0.0  
@@ -178,7 +178,7 @@ Pixmint Bot is an automated AI drafting and educational assistant, NOT a license
     content: `# ARCHI DRAFT — ARCHITECTURAL AND ENGINEERING PROFESSIONAL SERVICES DISCLAIMER
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
-**OPERATING BRAND:** DRAUGHTSMAN STUDIO (MOHAMMED MOSIN S)  
+**PUBLISHER / OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **CONTACT EMAIL:** support@draughtsmanstudio.com  
 **DOCUMENT VERSION:** 1.0.0  
 
@@ -196,7 +196,7 @@ Archi Draft is a technical workflow coordination and vocational CAD training por
     content: `# ARCHI DRAFT — CAD DRAWING OWNERSHIP AND INTELLECTUAL PROPERTY FRAMEWORK
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
-**OPERATING BRAND:** DRAUGHTSMAN STUDIO (MOHAMMED MOSIN S)  
+**PUBLISHER / OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **GOVERNING STATUTE:** Indian Copyright Act, 1957  
 **DOCUMENT VERSION:** 1.0.0  
 
@@ -214,7 +214,7 @@ Clients and consulting engineers retain all pre-existing ownership rights and co
     content: `# ARCHI DRAFT — PROJECT REVISION AND CORRECTION POLICY
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
-**OPERATING BRAND:** DRAUGHTSMAN STUDIO (MOHAMMED MOSIN S)  
+**PUBLISHER / OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **DOCUMENT VERSION:** 1.0.0  
 
 ---
@@ -231,7 +231,7 @@ Standard project briefs include two (2) revision rounds for minor dimensional ad
     content: `# ARCHI DRAFT — SUBSCRIPTION, CANCELLATION AND REFUND POLICY
 
 **DOCUMENT STATUS:** CLAIMED & EFFECTIVE  
-**OPERATING BRAND:** DRAUGHTSMAN STUDIO (MOHAMMED MOSIN S)  
+**PUBLISHER / OPERATING BRAND:** DRAUGHTSMAN STUDIO  
 **DOCUMENT VERSION:** 1.0.0  
 
 ---
@@ -300,7 +300,10 @@ export async function ensureDefaultLegalDocuments(db: D1Database, env?: any): Pr
         policy.isMandatory,
         policy.changeSummary
       ).run();
-    } else if ((existing.content || '').trim().length < 200) {
+    } else if (
+      (existing.content || '').trim().length < 200 ||
+      (existing.content || '').toUpperCase().includes('MOSIN')
+    ) {
       await db.prepare(`
         UPDATE legal_documents
         SET title = ?, content = ?, published_at = COALESCE(published_at, '2026-10-24 00:00:00'), change_summary = COALESCE(change_summary, ?), updated_at = CURRENT_TIMESTAMP
@@ -1048,15 +1051,26 @@ export function registerLegalRoutes(app: Hono<{ Bindings: Bindings; Variables: V
     try {
       const profile = await db.prepare(
         "SELECT * FROM legal_business_profile WHERE id = 'current'"
-      ).first();
+      ).first<any>();
       if (profile) {
-        return c.json({ businessProfile: profile });
+        const sanitized = {
+          ...profile,
+          legal_proprietor:
+            profile.legal_proprietor && !String(profile.legal_proprietor).toUpperCase().includes('MOSIN')
+              ? profile.legal_proprietor
+              : 'DRAUGHTSMAN STUDIO',
+          grievance_officer_name:
+            profile.grievance_officer_name && !String(profile.grievance_officer_name).toUpperCase().includes('MOSIN')
+              ? profile.grievance_officer_name
+              : 'DRAUGHTSMAN STUDIO',
+        };
+        return c.json({ businessProfile: sanitized });
       }
     } catch (_) {}
 
     return c.json({
       businessProfile: {
-        legal_proprietor: 'MOHAMMED MOSIN S',
+        legal_proprietor: 'DRAUGHTSMAN STUDIO',
         business_structure: 'Sole Proprietorship',
         operating_brand: 'DRAUGHTSMAN STUDIO',
         product_name: 'ARCHI DRAFT',
@@ -1067,7 +1081,7 @@ export function registerLegalRoutes(app: Hono<{ Bindings: Bindings; Variables: V
         grievance_email: 'support@draughtsmanstudio.com',
         physical_address_status: 'CLAIMED',
         grievance_officer_appointment_status: 'CLAIMED',
-        grievance_officer_name: 'MOHAMMED MOSIN S',
+        grievance_officer_name: 'DRAUGHTSMAN STUDIO',
         configuration_version: '1.0.0'
       }
     });
@@ -1310,7 +1324,7 @@ export function registerLegalRoutes(app: Hono<{ Bindings: Bindings; Variables: V
         generatedAt: req.completed_at || new Date().toISOString(),
         expiresAt: req.download_url_expires_at,
         platform: 'ARCHI DRAFT / DRAUGHTSMAN STUDIO',
-        legalEntity: 'MOHAMMED MOSIN S (Sole Proprietorship)',
+        legalEntity: 'DRAUGHTSMAN STUDIO',
       },
       userProfile: {
         id: user.id,

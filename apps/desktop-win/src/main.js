@@ -19,6 +19,7 @@ const {
   isPermissionAllowed,
 } = require('./window-policy');
 const { loadWindowState, saveWindowState } = require('./window-state');
+const { createDesktopUpdater } = require('./updater');
 const pkg = require('../package.json');
 
 const APP_ID = 'com.draughtsmanstudio.archidraft.desktop';
@@ -33,6 +34,18 @@ if (process.platform === 'win32') {
 let mainWindow = null;
 let appTray = null;
 let isQuitting = false;
+
+const desktopUpdater = createDesktopUpdater({
+  app,
+  dialog,
+  shell,
+  getMainWindow: () => mainWindow,
+  pkgVersion: pkg.version,
+  iconPath: ICON_PATH,
+  onBeforeInstallQuit: () => {
+    isQuitting = true;
+  },
+});
 
 function focusOrRestoreMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -53,7 +66,7 @@ function showAboutDialog() {
     title: 'About ARCHI DRAFT',
     message: `ARCHI DRAFT Desktop v${pkg.version}`,
     detail: [
-      'Publisher: Draughtsman Studio (MOHAMMED MOSIN S)',
+      'Publisher: Draughtsman Studio',
       'Platform: Windows 64-bit Official Studio Edition',
       'Security: ASAR Integrity Protection + Encrypted Session Storage',
       '',
@@ -181,6 +194,13 @@ function createAppMenu(target, debugEnabled) {
       label: 'Help',
       submenu: [
         {
+          label: 'Check for Updates...',
+          click: () => {
+            desktopUpdater.checkForUpdates({ manual: true }).catch(() => {});
+          },
+        },
+        { type: 'separator' },
+        {
           label: 'Contact Draughtsman Studio Support',
           click: () => {
             shell.openExternal('mailto:support@draughtsmanstudio.com').catch(() => {});
@@ -230,6 +250,12 @@ function setupSystemTray(target) {
         },
       },
       { type: 'separator' },
+      {
+        label: 'Check for Updates...',
+        click: () => {
+          desktopUpdater.checkForUpdates({ manual: true }).catch(() => {});
+        },
+      },
       {
         label: 'About ARCHI DRAFT',
         click: () => showAboutDialog(),
@@ -454,6 +480,10 @@ function createMainWindow(target, debugEnabled) {
   });
 
   Menu.setApplicationMenu(createAppMenu(target, debugEnabled));
+  const defaultUa = win.webContents.getUserAgent();
+  if (!defaultUa.includes('ArchiDraftDesktop/')) {
+    win.webContents.setUserAgent(`${defaultUa} ArchiDraftDesktop/${pkg.version}`);
+  }
   win.loadURL(target.url).catch(() => {});
   return win;
 }
@@ -544,6 +574,11 @@ if (!singleInstanceLock) {
     configureSession(target);
     mainWindow = createMainWindow(target, debugEnabled);
     setupSystemTray(target);
+
+    const startupUpdateTimer = setTimeout(() => {
+      desktopUpdater.checkForUpdates({ manual: false }).catch(() => {});
+    }, 6000);
+    startupUpdateTimer.unref();
   });
 
   app.on('before-quit', () => {

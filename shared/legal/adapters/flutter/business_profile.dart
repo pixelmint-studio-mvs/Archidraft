@@ -4,10 +4,10 @@ library;
 
 class CanonicalBusinessProfile {
   static const String structure = 'Sole Proprietorship';
-  static const String legalProprietor = 'MOHAMMED MOSIN S';
+  static const String legalProprietor = 'DRAUGHTSMAN STUDIO';
   static const String operatingBrand = 'DRAUGHTSMAN STUDIO';
   static const String legalRepresentation =
-      'DRAUGHTSMAN STUDIO — a sole proprietorship operated by MOHAMMED MOSIN S.';
+      'DRAUGHTSMAN STUDIO — Official Publisher & Platform Operator.';
 
   static const String productName = 'ARCHI DRAFT';
   static const String productDescription =
