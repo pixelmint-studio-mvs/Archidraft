@@ -2,6 +2,8 @@ import '../../legal/providers/legal_providers.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/notifications/mobile_notification_service.dart';
+import '../../notifications/providers/notification_providers.dart';
 import '../data/auth_repository.dart';
 import '../domain/user_profile.dart';
 import '../../api/providers/api_providers.dart';
@@ -121,6 +123,15 @@ class AuthController extends Notifier<AsyncValue<void>> {
   Future<void> signOut() async {
     state = const AsyncLoading();
     try {
+      if (MobileNotificationService.instance.isAndroidRuntime) {
+        try {
+          final currentUid = ref.read(authRepositoryProvider).currentUser?.uid;
+          await MobileNotificationService.instance.unregisterOnSignOut(
+            uid: currentUid,
+            repository: ref.read(notificationRepositoryProvider),
+          );
+        } catch (_) {}
+      }
       ref.read(preLoginTermsProvider.notifier).reset();
       await ref.read(authRepositoryProvider).signOut();
       ref.invalidate(userProfileProvider);

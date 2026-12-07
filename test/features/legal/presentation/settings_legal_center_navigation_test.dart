@@ -1,14 +1,20 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mockito/mockito.dart';
 
 import 'package:archi_draft/src/core/router/app_router.dart';
 import 'package:archi_draft/src/core/update/app_update_service.dart';
 import 'package:archi_draft/src/core/update/desktop_shell_info.dart';
+import 'package:archi_draft/src/core/update/widgets/application_update_card.dart';
 import 'package:archi_draft/src/core/update/widgets/live_update_banner.dart';
 import 'package:archi_draft/src/features/auth/domain/user_profile.dart';
+import 'package:archi_draft/src/features/auth/presentation/register_screen.dart';
 import 'package:archi_draft/src/features/auth/providers/auth_providers.dart';
 import 'package:archi_draft/src/features/legal/data/authoritative_policy_content.dart';
 import 'package:archi_draft/src/features/legal/domain/account_deletion_request.dart';
@@ -408,6 +414,128 @@ void main() {
         await tester.tap(find.byTooltip('Dismiss for this session'));
         await tester.pumpAndSettle();
         expect(find.text('LIVE UPDATE'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '7. Android UA/native detection & ApplicationUpdateCard render Android copy instead of Windows SmartScreen copy',
+      (tester) async {
+        final androidBrowser = DesktopShellInfo.fromUserAgent(
+          'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/136.0 Mobile Safari/537.36',
+        );
+        expect(androidBrowser.isAndroidPlatform, isTrue);
+        expect(androidBrowser.isAndroidApp, isFalse);
+        expect(androidBrowser.isWindowsPlatform, isFalse);
+
+        final mockClient = MockClient((request) async {
+          return http.Response(
+            jsonEncode({
+              'version': '1.2.0',
+              'publisher': 'Draughtsman Studio',
+              'releases': [
+                {
+                  'slug': 'ARCHI-DRAFT-Setup-1.2.0.exe',
+                  'downloadName': 'ARCHI-DRAFT-Setup-1.2.0.exe',
+                  'platform': 'windows',
+                  'variant': 'installer-x64',
+                  'version': '1.2.0',
+                  'sizeBytes': 112784425,
+                  'sha256': 'WIN120',
+                  'url':
+                      'https://archi-draft-worker.imserratex.workers.dev/api/public/downloads/ARCHI-DRAFT-Setup-1.2.0.exe',
+                },
+                {
+                  'slug': 'ARCHI-DRAFT-Android-1.3.1.apk',
+                  'downloadName': 'ARCHI-DRAFT-Android-1.3.1.apk',
+                  'platform': 'android',
+                  'variant': 'apk-universal',
+                  'version': '1.3.1',
+                  'sizeBytes': 85000000,
+                  'sha256': 'APK131',
+                  'url':
+                      'https://archi-draft-worker.imserratex.workers.dev/api/public/downloads/ARCHI-DRAFT-Android-1.3.1.apk',
+                },
+              ],
+            }),
+            200,
+          );
+        });
+
+        const nativeAndroid = DesktopShellInfo(
+          isElectronDesktop: false,
+          isWindowsPlatform: false,
+          isAndroidApp: true,
+          isAndroidPlatform: true,
+          installedAndroidVersion: '1.3.1',
+        );
+
+        final nativeRelease = await AppUpdateService(
+          httpClient: mockClient,
+          shellReader: () => nativeAndroid,
+        ).fetchLatestRelease();
+        expect(nativeRelease.isAndroidApp, isTrue);
+        expect(nativeRelease.isAndroidPackage, isTrue);
+        expect(nativeRelease.isUpdateAvailable, isFalse);
+        expect(nativeRelease.downloadFilename, 'ARCHI-DRAFT-Android-1.3.1.apk');
+        expect(
+          nativeRelease.downloadUrl,
+          equals(
+            'https://archidraft.draughtsmanstudio.com/downloads/ARCHI-DRAFT-Android-1.3.1.apk',
+          ),
+        );
+        expect(nativeRelease.downloadUrl.contains('imserratex'), isFalse);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appUpdateProvider.overrideWith((ref) async => nativeRelease),
+            ],
+            child: const MaterialApp(
+              home: Scaffold(body: ApplicationUpdateCard()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Official Android Edition'), findsOneWidget);
+        expect(find.textContaining('Windows Desktop'), findsNothing);
+        expect(find.textContaining('(.exe)'), findsNothing);
+
+        final browserRelease = await AppUpdateService(
+          httpClient: mockClient,
+          shellReader: () => androidBrowser,
+        ).fetchLatestRelease();
+        expect(browserRelease.isAndroidBrowser, isTrue);
+        expect(browserRelease.downloadFilename, 'ARCHI-DRAFT-Android-1.3.1.apk');
+        expect(
+          browserRelease.downloadUrl,
+          equals(
+            'https://archidraft.draughtsmanstudio.com/downloads/ARCHI-DRAFT-Android-1.3.1.apk',
+          ),
+        );
+      },
+    );
+
+    testWidgets(
+      '8. Draughtsman & Student RegisterScreen payment button aligns cleanly with zero overflow on narrow 340px mobile phone',
+      (tester) async {
+        tester.view.physicalSize = const Size(340, 760);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        for (final role in ['DRAUGHTSMAN', 'STUDENT']) {
+          await tester.pumpWidget(
+            ProviderScope(
+              child: MaterialApp(
+                home: RegisterScreen(role: role),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.textContaining('CREATE ACCOUNT'), findsOneWidget);
+        }
       },
     );
   });

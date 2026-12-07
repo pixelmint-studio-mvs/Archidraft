@@ -10,11 +10,29 @@ import '../../features/api/data/api_client.dart';
 import 'desktop_shell_info.dart';
 
 const String kBundledReleaseVersion = '1.2.0';
+const String kBundledAndroidReleaseVersion = '1.3.1';
 const String kOfficialPublisherName = 'Draughtsman Studio';
+const String kPublicStudioDownloadOrigin =
+    'https://archidraft.draughtsmanstudio.com';
 const String kDefaultReleaseApiOrigin =
     'https://archi-draft-worker.imserratex.workers.dev';
 const String kFallbackWindowsInstallerUrl =
-    '$kDefaultReleaseApiOrigin/api/public/downloads/windows-installer';
+    '$kPublicStudioDownloadOrigin/downloads/ARCHI-DRAFT-Setup-1.2.0.exe';
+const String kFallbackAndroidApkUrl =
+    '$kPublicStudioDownloadOrigin/downloads/ARCHI-DRAFT-Android-1.3.1.apk';
+
+String resolveStudioPublicDownloadUrl(String filename, {String? rawUrl}) {
+  final trimmedName = filename.trim();
+  if (trimmedName.isNotEmpty) {
+    return '$kPublicStudioDownloadOrigin/downloads/${Uri.encodeComponent(trimmedName)}';
+  }
+  final candidate = (rawUrl ?? '').trim();
+  if (candidate.contains('/api/public/downloads/')) {
+    final slug = candidate.split('/api/public/downloads/').last;
+    return '$kPublicStudioDownloadOrigin/downloads/$slug';
+  }
+  return candidate.isNotEmpty ? candidate : kFallbackWindowsInstallerUrl;
+}
 
 int compareSemver(String a, String b) {
   List<int> parseParts(String raw) {
@@ -47,6 +65,10 @@ class AppReleaseInfo {
   final bool isWindowsPlatform;
   final String? installedDesktopVersion;
   final String publisher;
+  final bool isAndroidApp;
+  final bool isAndroidPlatform;
+  final String? installedAndroidVersion;
+  final bool isAndroidPackage;
 
   const AppReleaseInfo({
     required this.latestVersion,
@@ -58,27 +80,62 @@ class AppReleaseInfo {
     required this.isWindowsPlatform,
     this.installedDesktopVersion,
     this.publisher = kOfficialPublisherName,
+    this.isAndroidApp = false,
+    this.isAndroidPlatform = false,
+    this.installedAndroidVersion,
+    this.isAndroidPackage = false,
   });
 
+  bool get isAndroidBrowser => !isAndroidApp && isAndroidPackage;
+
   bool get isUpdateAvailable {
-    if (!isElectronDesktop) return false;
-    final installed = installedDesktopVersion;
-    if (installed == null || installed.isEmpty) {
-      // Any Electron shell lacking the ArchiDraftDesktop/<version> tag introduced in v1.2.0
-      // is an earlier distributed desktop build and should receive the live update prompt.
-      return compareSemver('1.0.0', latestVersion) < 0;
+    if (isElectronDesktop) {
+      final installed = installedDesktopVersion;
+      if (installed == null || installed.isEmpty) {
+        // Any Electron shell lacking the ArchiDraftDesktop/<version> tag introduced in v1.2.0
+        // is an earlier distributed desktop build and should receive the live update prompt.
+        return compareSemver('1.0.0', latestVersion) < 0;
+      }
+      return compareSemver(installed, latestVersion) < 0;
     }
-    return compareSemver(installed, latestVersion) < 0;
+    if (isAndroidApp) {
+      final installed = installedAndroidVersion;
+      if (installed == null || installed.isEmpty) {
+        return compareSemver('1.0.0', latestVersion) < 0;
+      }
+      return compareSemver(installed, latestVersion) < 0;
+    }
+    return false;
   }
 
   String get formattedSizeMb {
-    if (sizeBytes <= 0) return '~108 MB';
+    if (sizeBytes <= 0) return isAndroidPackage ? 'Android APK' : '~108 MB';
     final mb = sizeBytes / (1024 * 1024);
     return '${mb.toStringAsFixed(1)} MB';
   }
 
   factory AppReleaseInfo.fallback({DesktopShellInfo? shell}) {
     final info = shell ?? readPlatformDesktopShellInfo();
+    if (info.isAndroidApp) {
+      final installedVer =
+          info.installedAndroidVersion ?? kBundledAndroidReleaseVersion;
+      return AppReleaseInfo(
+        latestVersion: installedVer,
+        downloadFilename: 'ARCHI-DRAFT-Android-$installedVer.apk',
+        downloadUrl: resolveStudioPublicDownloadUrl(
+          'ARCHI-DRAFT-Android-$installedVer.apk',
+        ),
+        sizeBytes: 0,
+        sha256: '',
+        isElectronDesktop: false,
+        isWindowsPlatform: false,
+        isAndroidApp: true,
+        isAndroidPlatform: true,
+        installedAndroidVersion: installedVer,
+        isAndroidPackage: true,
+        publisher: kOfficialPublisherName,
+      );
+    }
     return AppReleaseInfo(
       latestVersion: kBundledReleaseVersion,
       downloadFilename: 'ARCHI-DRAFT-Setup-$kBundledReleaseVersion.exe',
@@ -89,6 +146,9 @@ class AppReleaseInfo {
       isElectronDesktop: info.isElectronDesktop,
       isWindowsPlatform: info.isWindowsPlatform,
       installedDesktopVersion: info.installedDesktopVersion,
+      isAndroidApp: info.isAndroidApp,
+      isAndroidPlatform: info.isAndroidPlatform,
+      installedAndroidVersion: info.installedAndroidVersion,
       publisher: kOfficialPublisherName,
     );
   }
@@ -131,6 +191,7 @@ class AppUpdateService {
               (decoded['version'] as String?)?.trim() ?? kBundledReleaseVersion;
           final releases = decoded['releases'];
           Map<String, dynamic>? winInstaller;
+          Map<String, dynamic>? androidApk;
           if (releases is List) {
             for (final item in releases) {
               if (item is Map<String, dynamic> &&
@@ -145,7 +206,51 @@ class AppUpdateService {
                         0) {
                   winInstaller = item;
                 }
+              } else if (item is Map<String, dynamic> &&
+                  item['platform'] == 'android') {
+                if (androidApk == null ||
+                    compareSemver(
+                          item['version']?.toString() ?? '0.0.0',
+                          androidApk['version']?.toString() ?? '0.0.0',
+                        ) >
+                        0) {
+                  androidApk = item;
+                }
               }
+            }
+          }
+
+          if (shell.isAndroidApp || shell.isAndroidPlatform) {
+            if (androidApk != null) {
+              final ver = androidApk['version']?.toString().trim() ?? topVersion;
+              final filename = androidApk['downloadName']?.toString().trim() ??
+                  'ARCHI-DRAFT-Android-$ver.apk';
+              final slug = androidApk['slug']?.toString().trim() ?? filename;
+              final url = resolveStudioPublicDownloadUrl(
+                slug,
+                rawUrl: androidApk['url']?.toString(),
+              );
+              final sizeBytes =
+                  (androidApk['sizeBytes'] as num?)?.toInt() ?? 0;
+              final sha256 = androidApk['sha256']?.toString().trim() ?? '';
+
+              return AppReleaseInfo(
+                latestVersion: ver,
+                downloadFilename: filename,
+                downloadUrl: url,
+                sizeBytes: sizeBytes,
+                sha256: sha256,
+                isElectronDesktop: false,
+                isWindowsPlatform: false,
+                isAndroidApp: shell.isAndroidApp,
+                isAndroidPlatform: shell.isAndroidPlatform,
+                installedAndroidVersion: shell.installedAndroidVersion,
+                isAndroidPackage: true,
+                publisher: kOfficialPublisherName,
+              );
+            }
+            if (shell.isAndroidApp) {
+              return AppReleaseInfo.fallback(shell: shell);
             }
           }
 
@@ -154,8 +259,11 @@ class AppUpdateService {
                 winInstaller['version']?.toString().trim() ?? topVersion;
             final filename = winInstaller['downloadName']?.toString().trim() ??
                 'ARCHI-DRAFT-Setup-$ver.exe';
-            final url = winInstaller['url']?.toString().trim() ??
-                '$baseOrigin/api/public/downloads/windows-installer';
+            final slug = winInstaller['slug']?.toString().trim() ?? filename;
+            final url = resolveStudioPublicDownloadUrl(
+              slug,
+              rawUrl: winInstaller['url']?.toString(),
+            );
             final sizeBytes =
                 (winInstaller['sizeBytes'] as num?)?.toInt() ?? 112784425;
             final sha256 = winInstaller['sha256']?.toString().trim() ?? '';
@@ -169,6 +277,9 @@ class AppUpdateService {
               isElectronDesktop: shell.isElectronDesktop,
               isWindowsPlatform: shell.isWindowsPlatform,
               installedDesktopVersion: shell.installedDesktopVersion,
+              isAndroidApp: shell.isAndroidApp,
+              isAndroidPlatform: shell.isAndroidPlatform,
+              installedAndroidVersion: shell.installedAndroidVersion,
               publisher: kOfficialPublisherName,
             );
           }
@@ -176,12 +287,17 @@ class AppUpdateService {
           return AppReleaseInfo(
             latestVersion: topVersion,
             downloadFilename: 'ARCHI-DRAFT-Setup-$topVersion.exe',
-            downloadUrl: '$baseOrigin/api/public/downloads/windows-installer',
+            downloadUrl: resolveStudioPublicDownloadUrl(
+              'ARCHI-DRAFT-Setup-$topVersion.exe',
+            ),
             sizeBytes: 112784425,
             sha256: '',
             isElectronDesktop: shell.isElectronDesktop,
             isWindowsPlatform: shell.isWindowsPlatform,
             installedDesktopVersion: shell.installedDesktopVersion,
+            isAndroidApp: shell.isAndroidApp,
+            isAndroidPlatform: shell.isAndroidPlatform,
+            installedAndroidVersion: shell.installedAndroidVersion,
             publisher: kOfficialPublisherName,
           );
         }

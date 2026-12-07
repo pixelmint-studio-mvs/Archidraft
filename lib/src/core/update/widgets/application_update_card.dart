@@ -34,7 +34,11 @@ class _ApplicationUpdateCardState extends ConsumerState<ApplicationUpdateCard> {
             content: Text(
               latest.isElectronDesktop
                   ? 'You are running the latest ARCHI DRAFT Desktop v${latest.latestVersion} (${latest.publisher}).'
-                  : 'Workspace is live & up to date • Latest Windows Desktop Setup is v${latest.latestVersion} (${latest.publisher}).',
+                  : (latest.isAndroidApp
+                      ? 'You are running the latest ARCHI DRAFT Android v${latest.installedAndroidVersion ?? latest.latestVersion} (${latest.publisher}).'
+                      : (latest.isAndroidPackage
+                          ? 'Workspace is live & up to date • Latest Android App is v${latest.latestVersion} (${latest.publisher}).'
+                          : 'Workspace is live & up to date • Latest Windows Desktop Setup is v${latest.latestVersion} (${latest.publisher}).')),
             ),
             backgroundColor: AppColors.secondary,
           ),
@@ -89,8 +93,10 @@ class _ApplicationUpdateCardState extends ConsumerState<ApplicationUpdateCard> {
                         color: AppColors.secondary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
-                        Icons.desktop_windows_rounded,
+                      child: Icon(
+                        (release.isAndroidApp || release.isAndroidPackage)
+                            ? Icons.android_rounded
+                            : Icons.desktop_windows_rounded,
                         color: AppColors.secondary,
                         size: 22,
                       ),
@@ -111,7 +117,11 @@ class _ApplicationUpdateCardState extends ConsumerState<ApplicationUpdateCard> {
                           Text(
                             release.isElectronDesktop
                                 ? 'Official Windows Desktop Edition (Installed: ${release.installedDesktopVersion != null ? 'v${release.installedDesktopVersion}' : 'Older version'}) • Publisher: ${release.publisher}'
-                                : 'Live Web Workspace • Official Windows Desktop v${release.latestVersion} (${release.formattedSizeMb}) by ${release.publisher}',
+                                : (release.isAndroidApp
+                                    ? 'Official Android Edition (Installed: v${release.installedAndroidVersion ?? kBundledReleaseVersion}) • Publisher: ${release.publisher}'
+                                    : (release.isAndroidPackage
+                                        ? 'Live Web Workspace • Official Android App v${release.latestVersion} (${release.formattedSizeMb}) by ${release.publisher}'
+                                        : 'Live Web Workspace • Official Windows Desktop v${release.latestVersion} (${release.formattedSizeMb}) by ${release.publisher}')),
                             style: AppTypography.bodySm.copyWith(
                               color: AppColors.onSurfaceVariant,
                             ),
@@ -183,12 +193,14 @@ class _ApplicationUpdateCardState extends ConsumerState<ApplicationUpdateCard> {
                     icon: const Icon(Icons.system_update_alt_rounded, size: 16),
                     label: Text('Update App to v${release.latestVersion}'),
                   )
-                else if (!release.isElectronDesktop)
+                else if (!release.isElectronDesktop && !release.isAndroidApp)
                   FilledButton.tonalIcon(
                     onPressed: () => LiveUpdateDialog.show(context, release),
                     icon: const Icon(Icons.download_rounded, size: 16),
                     label: Text(
-                      'Download Windows App v${release.latestVersion} (.exe)',
+                      release.isAndroidPackage
+                          ? 'Download Android App v${release.latestVersion} (.apk)'
+                          : 'Download Windows App v${release.latestVersion} (.exe)',
                     ),
                   ),
               ],

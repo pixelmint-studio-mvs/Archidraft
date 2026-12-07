@@ -33,6 +33,24 @@ class _LiveUpdateDialogState extends ConsumerState<LiveUpdateDialog> {
 
   Future<void> _startInAppUpdate() async {
     if (_isDownloading) return;
+    if (widget.release.isAndroidApp || widget.release.isAndroidPackage) {
+      setState(() {
+        _isDownloading = true;
+        _downloadComplete = false;
+        _statusNote = null;
+      });
+      final launched = await _openDirectInstallerLink();
+      if (!mounted) return;
+      setState(() {
+        _isDownloading = false;
+        _downloadComplete = launched;
+        _statusNote = launched
+            ? 'Download started (${widget.release.downloadFilename}). Open the .apk from your Android Downloads or notifications to install.'
+            : 'Unable to start automatic download. Please click "Direct Browser Link" below.';
+      });
+      return;
+    }
+
     setState(() {
       _isDownloading = true;
       _downloadComplete = false;
@@ -93,7 +111,12 @@ class _LiveUpdateDialogState extends ConsumerState<LiveUpdateDialog> {
   @override
   Widget build(BuildContext context) {
     final release = widget.release;
-    final isUpgrade = release.isElectronDesktop && release.isUpdateAvailable;
+    final isUpgrade = (release.isElectronDesktop || release.isAndroidApp) &&
+        release.isUpdateAvailable;
+    final isAndroid = release.isAndroidPackage || release.isAndroidApp;
+    final installedVersion = release.isAndroidApp
+        ? release.installedAndroidVersion
+        : release.installedDesktopVersion;
     final progress = _totalBytes > 0
         ? (_receivedBytes / _totalBytes).clamp(0.0, 1.0)
         : null;
@@ -132,7 +155,9 @@ class _LiveUpdateDialogState extends ConsumerState<LiveUpdateDialog> {
                           Text(
                             isUpgrade
                                 ? 'Live App Update — ARCHI DRAFT v${release.latestVersion}'
-                                : 'Download ARCHI DRAFT v${release.latestVersion} for Windows',
+                                : (isAndroid
+                                    ? 'Download ARCHI DRAFT v${release.latestVersion} for Android'
+                                    : 'Download ARCHI DRAFT v${release.latestVersion} for Windows'),
                             style: AppTypography.headlineSmMobile.copyWith(
                               fontWeight: FontWeight.w700,
                               color: AppColors.primary,
@@ -140,7 +165,7 @@ class _LiveUpdateDialogState extends ConsumerState<LiveUpdateDialog> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Official Publisher: ${release.publisher} • Windows 10/11 (x64)',
+                            'Official Publisher: ${release.publisher} • ${isAndroid ? 'Android (APK)' : 'Windows 10/11 (x64)'}',
                             style: AppTypography.labelMonoSm.copyWith(
                               color: AppColors.secondary,
                               fontWeight: FontWeight.w600,
@@ -174,10 +199,10 @@ class _LiveUpdateDialogState extends ConsumerState<LiveUpdateDialog> {
                         spacing: 16,
                         runSpacing: 8,
                         children: [
-                          if (release.installedDesktopVersion != null)
+                          if (installedVersion != null)
                             _InfoPill(
                               label: 'INSTALLED',
-                              value: 'v${release.installedDesktopVersion}',
+                              value: 'v$installedVersion',
                             ),
                           _InfoPill(
                             label: 'LATEST RELEASE',
@@ -234,7 +259,9 @@ class _LiveUpdateDialogState extends ConsumerState<LiveUpdateDialog> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Windows First-Run Tip: Per-user setup installs cleanly without Administrator rights. If Windows SmartScreen shows "Windows protected your PC", click "More info" -> "Run anyway".',
+                          isAndroid
+                              ? 'Android Install Tip: Tap the downloaded .apk in your notifications or Files app. If prompted by Android, allow "Install unknown apps" for your browser or file manager.'
+                              : 'Windows First-Run Tip: Per-user setup installs cleanly without Administrator rights. If Windows SmartScreen shows "Windows protected your PC", click "More info" -> "Run anyway".',
                           style: AppTypography.bodySm.copyWith(
                             color: AppColors.primary,
                           ),
@@ -320,7 +347,9 @@ class _LiveUpdateDialogState extends ConsumerState<LiveUpdateDialog> {
                                 ? 'Download Again'
                                 : (isUpgrade
                                     ? 'Update Now (v${release.latestVersion})'
-                                    : 'Download Installer (.exe)')),
+                                    : (isAndroid
+                                        ? 'Download Android APK (.apk)'
+                                        : 'Download Installer (.exe)'))),
                       ),
                     ),
                   ],

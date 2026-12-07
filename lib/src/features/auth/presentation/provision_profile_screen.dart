@@ -11,6 +11,7 @@ import '../../../core/utils/auth_error_mapper.dart';
 import '../../../core/utils/validators.dart';
 import '../../../shared/widgets/blueprint_background.dart';
 import '../../../shared/widgets/glass_card.dart';
+import '../../../shared/widgets/hexagonal_monogram_3d_viewer.dart';
 import '../providers/auth_providers.dart';
 import 'widgets/auth_form_field.dart';
 
@@ -194,6 +195,15 @@ class _ProvisionProfileScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        const Center(
+                          child: HexagonalMonogram3DViewer(
+                            width: 60,
+                            height: 60,
+                            autoRotate: true,
+                            rotationSpeed: '36deg',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         Text(
                           'ARCHI DRAFT',
                           style: theme.textTheme.labelSmall?.copyWith(
@@ -503,7 +513,10 @@ class _ProvisionProfileScreenState
                           onPressed: isLoading ? null : _handleProvision,
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primaryContainer,
-                            padding: const EdgeInsets.symmetric(vertical: 20),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 16,
+                            ),
                           ),
                           child: isLoading
                               ? const SizedBox(
@@ -514,7 +527,10 @@ class _ProvisionProfileScreenState
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Text('PROVISION PROFILE'),
+                              : const Text(
+                                  'PROVISION PROFILE',
+                                  textAlign: TextAlign.center,
+                                ),
                         ),
                         const SizedBox(height: 20),
 

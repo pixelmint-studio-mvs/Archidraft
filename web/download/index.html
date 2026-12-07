@@ -246,21 +246,21 @@
           <div class="meta" id="releaseMeta">Publisher: Draughtsman Studio • 107.6 MB • v1.2.0 (x64)</div>
         </div>
         <a class="btn" id="winDownloadBtn"
-          href="https://archi-draft-worker.imserratex.workers.dev/api/public/downloads/windows-installer">
+          href="https://archidraft.draughtsmanstudio.com/downloads/ARCHI-DRAFT-Setup-1.2.0.exe">
           Download Windows Setup v1.2.0 (.exe)
         </a>
       </div>
 
-      <div class="dl-card">
+      <div class="dl-card" id="androidCard">
         <div>
-          <span class="badge alt">Coming Soon • Google Play</span>
-          <div class="dl-title">Android Mobile &amp; Tablet</div>
-          <p class="dl-desc">Official Google Play Store release by Draughtsman Studio is currently in preparation.
-            Direct APK downloads are temporarily paused.</p>
-          <div class="meta">Publisher: Draughtsman Studio • Pending Store Release</div>
+          <span class="badge alt" id="androidBadge">Coming Soon • Google Play</span>
+          <div class="dl-title" id="androidTitle">Android Mobile &amp; Tablet</div>
+          <p class="dl-desc" id="androidDesc">Official Google Play Store release by Draughtsman Studio is currently in
+            preparation. Direct APK downloads are temporarily paused.</p>
+          <div class="meta" id="androidMeta">Publisher: Draughtsman Studio • Pending Store Release</div>
         </div>
-        <span class="btn secondary" aria-disabled="true" style="opacity:0.65;cursor:default;">Coming Soon on Google
-          Play</span>
+        <a class="btn secondary" id="androidDownloadBtn" aria-disabled="true" style="opacity:0.65;cursor:default;">Coming
+          Soon on Google Play</a>
       </div>
     </div>
 
@@ -276,36 +276,63 @@
     </div>
 
     <div class="footer">
-      <span>Official Windows x64 Desktop Installer • Publisher: Draughtsman Studio</span>
+      <span>Official Desktop &amp; Mobile Distribution • Publisher: Draughtsman Studio</span>
       <a href="/">Open Web Workspace &rarr;</a>
     </div>
   </main>
 
   <script>
     (function syncLiveRelease() {
-      fetch('https://archi-draft-worker.imserratex.workers.dev/api/public/downloads', {
+      var STUDIO_DL_BASE = 'https://archidraft.draughtsmanstudio.com/downloads/';
+      fetch('https://archidraft.draughtsmanstudio.com/api/public/downloads', {
         headers: { 'Accept': 'application/json' },
         cache: 'no-store'
       })
-        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) {
+          if (r.ok) return r.json();
+          return fetch('https://archi-draft-worker.imserratex.workers.dev/api/public/downloads', {
+            headers: { 'Accept': 'application/json' },
+            cache: 'no-store'
+          }).then(function (r2) { return r2.ok ? r2.json() : null; });
+        })
         .then(function (data) {
           if (!data || !Array.isArray(data.releases)) return;
           var win = null;
+          var android = null;
           for (var i = 0; i < data.releases.length; i++) {
             var item = data.releases[i];
             if (item && item.platform === 'windows' && (item.variant === 'installer-x64' || String(item.slug || '').indexOf('Setup') !== -1)) {
-              win = item;
-              break;
+              if (!win) win = item;
+            } else if (item && item.platform === 'android') {
+              if (!android) android = item;
             }
           }
-          if (!win) return;
-          var ver = win.version || data.version || '1.2.0';
-          var mb = win.sizeBytes ? (win.sizeBytes / (1024 * 1024)).toFixed(1) + ' MB • ' : '';
-          document.getElementById('releaseHeading').textContent = 'ARCHI DRAFT v' + ver;
-          document.getElementById('releaseMeta').textContent = 'Publisher: Draughtsman Studio • ' + mb + 'v' + ver + ' (x64)';
-          var btn = document.getElementById('winDownloadBtn');
-          if (win.url) btn.href = win.url;
-          btn.textContent = 'Download Windows Setup v' + ver + ' (.exe)';
+          if (win) {
+            var ver = win.version || data.version || '1.2.0';
+            var mb = win.sizeBytes ? (win.sizeBytes / (1024 * 1024)).toFixed(1) + ' MB • ' : '';
+            document.getElementById('releaseHeading').textContent = 'ARCHI DRAFT v' + ver;
+            document.getElementById('releaseMeta').textContent = 'Publisher: Draughtsman Studio • ' + mb + 'v' + ver + ' (x64)';
+            var btn = document.getElementById('winDownloadBtn');
+            btn.href = STUDIO_DL_BASE + encodeURIComponent(win.slug || win.downloadName || ('ARCHI-DRAFT-Setup-' + ver + '.exe'));
+            btn.textContent = 'Download Windows Setup v' + ver + ' (.exe)';
+          }
+          if (android) {
+            var aver = android.version || '1.3.1';
+            var amb = android.sizeBytes ? (android.sizeBytes / (1024 * 1024)).toFixed(1) + ' MB • ' : '';
+            var aBadge = document.getElementById('androidBadge');
+            aBadge.className = 'badge';
+            aBadge.textContent = 'Live • Android 7.0+ (APK)';
+            document.getElementById('androidDesc').textContent =
+              'Official signed Android application by Draughtsman Studio with instant phone notifications, full CAD/PDF workflows, voice remarks, and mobile Razorpay checkout.';
+            document.getElementById('androidMeta').textContent =
+              'Publisher: Draughtsman Studio • ' + amb + 'v' + aver + ' (APK)';
+            var aBtn = document.getElementById('androidDownloadBtn');
+            aBtn.className = 'btn';
+            aBtn.removeAttribute('aria-disabled');
+            aBtn.removeAttribute('style');
+            aBtn.href = STUDIO_DL_BASE + encodeURIComponent(android.slug || android.downloadName || ('ARCHI-DRAFT-Android-' + aver + '.apk'));
+            aBtn.textContent = 'Download Android APK v' + aver + ' (.apk)';
+          }
         })
         .catch(function () { });
     })();

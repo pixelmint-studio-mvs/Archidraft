@@ -68,8 +68,8 @@ class LiveUpdateBanner extends ConsumerWidget {
                   Flexible(
                     child: Text(
                       'ARCHI DRAFT v${release.latestVersion} is available '
-                      '(installed: v${release.installedDesktopVersion ?? "1.0.0"}) — '
-                      'Update directly inside the app for the latest fixes.',
+                      '(installed: v${release.isAndroidApp ? (release.installedAndroidVersion ?? kBundledReleaseVersion) : (release.installedDesktopVersion ?? "1.0.0")}) — '
+                      '${release.isAndroidApp ? "Download the latest official APK to update." : "Update directly inside the app for the latest fixes."}',
                       style: AppTypography.bodySm.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w500,

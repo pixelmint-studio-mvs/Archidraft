@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/auth_error_mapper.dart';
 import '../../../core/utils/validators.dart';
+import '../../../shared/widgets/hexagonal_monogram_3d_viewer.dart';
 import '../providers/auth_providers.dart';
 import 'widgets/auth_form_field.dart';
 
@@ -98,12 +99,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            Icons.lock_reset_outlined,
-            size: 64,
-            color: Theme.of(context).colorScheme.primary,
+          const Center(
+            child: HexagonalMonogram3DViewer(
+              width: 68,
+              height: 68,
+              autoRotate: true,
+              rotationSpeed: '36deg',
+            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Text(
             'Forgot your password?',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(

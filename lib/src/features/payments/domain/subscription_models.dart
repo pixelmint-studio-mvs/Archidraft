@@ -33,12 +33,10 @@ DistributionChannel resolveDistributionChannel() {
   if (normalized == 'direct' || normalized == 'sideload') {
     return DistributionChannel.direct;
   }
-  if (defaultTargetPlatform == TargetPlatform.android) {
-    return DistributionChannel.playStore;
-  }
   if (defaultTargetPlatform == TargetPlatform.iOS) {
     return DistributionChannel.appStore;
   }
+  // Direct APK & desktop builds default to direct Razorpay checkout unless explicitly built for Google Play Store
   return DistributionChannel.direct;
 }
 

@@ -996,7 +996,7 @@ export function registerLegalRoutes(app: Hono<{ Bindings: Bindings; Variables: V
       return c.json({ error: 'Invalid status. Must be one of: ' + validStatuses.join(', ') }, 400);
     }
 
-    const targetReq = await db.prepare('SELECT id FROM privacy_requests WHERE id = ?').bind(requestId).first();
+    const targetReq: any = await db.prepare('SELECT id, user_id FROM privacy_requests WHERE id = ?').bind(requestId).first();
     if (!targetReq) {
       return c.json({ error: 'Privacy request not found' }, 404);
     }
@@ -1012,6 +1012,20 @@ export function registerLegalRoutes(app: Hono<{ Bindings: Bindings; Variables: V
     params.push(requestId);
 
     await db.prepare(updateSql).bind(...params).run();
+
+    if (targetReq.user_id) {
+      await db
+        .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+        .bind(
+          crypto.randomUUID(),
+          targetReq.user_id,
+          'PRIVACY_REQUEST_UPDATED',
+          `Privacy Request ${status}`,
+          `Your privacy grievance request status is now ${status}.${resolutionNotes ? ' Note: ' + String(resolutionNotes).slice(0, 140) : ''}`
+        )
+        .run()
+        .catch(() => {});
+    }
 
     return c.json({ success: true, requestId, status });
   });
@@ -1896,11 +1910,29 @@ export function registerLegalRoutes(app: Hono<{ Bindings: Bindings; Variables: V
       completedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
     }
 
+    const existingExport: any = await db.prepare('SELECT user_id FROM data_export_requests WHERE id = ?').bind(requestId).first().catch(() => null);
+
     await db.prepare(`
       UPDATE data_export_requests
       SET status = ?, failure_details = ?, completed_at = COALESCE(?, completed_at)
       WHERE id = ?
     `).bind(status, failureDetails || null, completedAt, requestId).run();
+
+    if (existingExport?.user_id) {
+      await db
+        .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+        .bind(
+          crypto.randomUUID(),
+          existingExport.user_id,
+          'DATA_EXPORT_UPDATED',
+          `Data Export ${status}`,
+          status === 'COMPLETED'
+            ? 'Your personal data export package is ready in the Legal & Privacy Center.'
+            : `Your data export request status changed to ${status}.`
+        )
+        .run()
+        .catch(() => {});
+    }
 
     return c.json({ success: true, requestId, status });
   });
@@ -1972,6 +2004,20 @@ export function registerLegalRoutes(app: Hono<{ Bindings: Bindings; Variables: V
       SET status = ?, review_notes = ?, reviewed_by = ?, resolved_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(status, reviewNotes || null, uid, requestId).run();
+
+    if (req.user_id) {
+      await db
+        .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+        .bind(
+          crypto.randomUUID(),
+          req.user_id,
+          'DATA_CORRECTION_UPDATED',
+          `Profile Correction ${status}`,
+          `Your correction request for "${req.field_name}" was ${status.toLowerCase()}.`
+        )
+        .run()
+        .catch(() => {});
+    }
 
     return c.json({ success: true, requestId, status });
   });
@@ -2073,6 +2119,8 @@ export function registerLegalRoutes(app: Hono<{ Bindings: Bindings; Variables: V
       return c.json({ error: 'Invalid status. Must be one of: ' + validStatuses.join(', ') }, 400);
     }
 
+    const existingRefundReq: any = await db.prepare('SELECT user_id FROM cancellation_refund_requests WHERE id = ?').bind(requestId).first().catch(() => null);
+
     await db.prepare(`
       UPDATE cancellation_refund_requests
       SET status = ?, amount_approved = COALESCE(?, amount_approved), review_decision = ?,
@@ -2080,6 +2128,20 @@ export function registerLegalRoutes(app: Hono<{ Bindings: Bindings; Variables: V
           reviewed_by = ?, resolved_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(status, amountApproved, reviewDecision || null, resolutionNotes || null, refundTransactionRef || null, uid, requestId).run();
+
+    if (existingRefundReq?.user_id) {
+      await db
+        .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+        .bind(
+          crypto.randomUUID(),
+          existingRefundReq.user_id,
+          'REFUND_REQUEST_UPDATED',
+          `Refund Request ${status}`,
+          `Your cancellation/refund request status is now ${status}.${resolutionNotes ? ' ' + String(resolutionNotes).slice(0, 120) : ''}`
+        )
+        .run()
+        .catch(() => {});
+    }
 
     return c.json({ success: true, requestId, status });
   });

@@ -174,7 +174,7 @@ app.use('*', async (c, next) => {
       return null;
     },
     credentials: true,
-    allowHeaders: ['X-File-Name', 'X-Action-Id', 'X-Staging-Test-Mode', 'Content-Type', 'Authorization', 'Content-Length', 'Range'],
+    allowHeaders: ['X-File-Name', 'X-Action-Id', 'X-Staging-Test-Mode', 'X-Device-Sync-Token', 'Content-Type', 'Authorization', 'Content-Length', 'Range'],
     allowMethods: ['POST', 'GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE', 'PATCH'],
     exposeHeaders: ['Content-Type', 'Content-Disposition', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag'],
     maxAge: 86400,
@@ -255,11 +255,15 @@ app.use('*', async (c, next) => {
         '/api/users/profile',
         '/api/legal/documents',
         '/api/public/',
+        '/api/notifications',
         '/api/helpdesk/report',
         '/api/helpdesk/tickets',
         '/api/helpdesk/my-tickets',
       ];
-      const isAllowed = (c.req.method === 'GET' || c.req.path.startsWith('/api/helpdesk/')) && allowedPaths.some(p => c.req.path.startsWith(p));
+      const isAllowed =
+        c.req.path.startsWith('/api/notifications/device-sync') ||
+        ((c.req.method === 'GET' || c.req.path.startsWith('/api/helpdesk/')) &&
+          allowedPaths.some(p => c.req.path.startsWith(p)));
       if (!isAllowed) {
         return c.json({
           error: 'Account suspended. Contact administrator.',
@@ -289,10 +293,14 @@ app.use('*', async (c, next) => {
           '/api/registration',
           '/api/payments/',
           '/api/legal/documents',
+          '/api/notifications',
           '/api/public/',
         ];
         const isAllowedGet = c.req.method === 'GET' && allowedPrefixes.some(p => c.req.path.startsWith(p));
-        const isRegistrationOrPaymentOp = c.req.path.startsWith('/api/registration') || c.req.path.startsWith('/api/payments/');
+        const isRegistrationOrPaymentOp =
+          c.req.path.startsWith('/api/registration') ||
+          c.req.path.startsWith('/api/payments/') ||
+          c.req.path.startsWith('/api/notifications/');
         if (!isAllowedGet && !isRegistrationOrPaymentOp) {
           if (verificationStatus === 'PENDING') {
             return c.json({
@@ -2359,6 +2367,18 @@ app.patch('/api/users/:id/status', async (c) => {
   }
 
   await db.prepare('UPDATE users SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').bind(newStatus, targetId).run();
+
+  try {
+    const notifTitle = newStatus === 'SUSPENDED' ? 'Account Suspended' : 'Account Reactivated';
+    const notifMsg =
+      newStatus === 'SUSPENDED'
+        ? 'Your Archi Draft account has been suspended by studio administration. Contact support if you need assistance.'
+        : 'Your Archi Draft account has been reactivated by studio administration. Full portal access is restored.';
+    await db
+      .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+      .bind(crypto.randomUUID(), targetId, newStatus === 'SUSPENDED' ? 'ACCOUNT_SUSPENDED' : 'ACCOUNT_REACTIVATED', notifTitle, notifMsg)
+      .run();
+  } catch (_) {}
 
   return c.json({ success: true, id: targetId, status: newStatus });
 });
@@ -5042,6 +5062,171 @@ app.get('/api/activity', async (c) => {
   })));
 });
 
+const initializedDeviceNotifDbs = new WeakSet<object>();
+
+async function ensureDeviceNotificationSchema(db: D1Database | null | undefined) {
+  if (!db || typeof db.prepare !== 'function' || initializedDeviceNotifDbs.has(db as unknown as object)) {
+    return;
+  }
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS device_notification_tokens (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        platform TEXT NOT NULL DEFAULT 'android',
+        device_label TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        last_polled_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `).run();
+    initializedDeviceNotifDbs.add(db as unknown as object);
+  } catch (_) {}
+}
+
+async function sha256HexString(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+app.post('/api/notifications/device-sync/register', async (c) => {
+  const uid = c.get('uid');
+  const db = c.env.DB;
+  if (!uid || !db) return c.json({ error: 'Unauthorized' }, 401);
+
+  await ensureDeviceNotificationSchema(db);
+  const body = await c.req.json().catch(() => ({}));
+  const platform = String(body?.platform || 'android').slice(0, 24);
+  const deviceLabel = body?.deviceLabel ? String(body.deviceLabel).slice(0, 120) : null;
+
+  const rawBytes = crypto.getRandomValues(new Uint8Array(32));
+  const syncToken = Array.from(rawBytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  const tokenHash = await sha256HexString(syncToken);
+
+  // Prune older tokens for the same user beyond the 5 most recent devices
+  try {
+    await db.prepare(`
+      DELETE FROM device_notification_tokens
+      WHERE user_id = ?
+        AND token_hash NOT IN (
+          SELECT token_hash FROM device_notification_tokens
+          WHERE user_id = ?
+          ORDER BY last_polled_at DESC
+          LIMIT 4
+        )
+    `).bind(uid, uid).run();
+  } catch (_) {}
+
+  await db.prepare(`
+    INSERT OR REPLACE INTO device_notification_tokens (token_hash, user_id, platform, device_label, created_at, last_polled_at)
+    VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+  `).bind(tokenHash, uid, platform, deviceLabel).run();
+
+  return c.json({
+    success: true,
+    syncToken,
+    pollPath: '/api/public/device-notifications',
+  });
+});
+
+app.post('/api/notifications/device-sync/unregister', async (c) => {
+  const db = c.env.DB;
+  const uid = c.get('uid');
+  if (!db) return c.json({ success: true });
+  await ensureDeviceNotificationSchema(db);
+
+  const body = await c.req.json().catch(() => ({}));
+  const rawToken = String(body?.syncToken || c.req.header('X-Device-Sync-Token') || '').trim();
+  if (rawToken.length >= 32) {
+    const tokenHash = await sha256HexString(rawToken);
+    await db.prepare('DELETE FROM device_notification_tokens WHERE token_hash = ?').bind(tokenHash).run().catch(() => {});
+  } else if (uid) {
+    await db.prepare('DELETE FROM device_notification_tokens WHERE user_id = ?').bind(uid).run().catch(() => {});
+  }
+  return c.json({ success: true });
+});
+
+app.get('/api/public/device-notifications', async (c) => {
+  const db = c.env.DB;
+  if (!db) return c.json({ error: 'Database unavailable' }, 503);
+  await ensureDeviceNotificationSchema(db);
+
+  const rawToken = String(c.req.header('X-Device-Sync-Token') || '').trim();
+  if (rawToken.length < 32) {
+    return c.json({ error: 'Missing or invalid device sync token' }, 401);
+  }
+
+  const tokenHash = await sha256HexString(rawToken);
+  const tokenRow: any = await db
+    .prepare('SELECT user_id FROM device_notification_tokens WHERE token_hash = ?')
+    .bind(tokenHash)
+    .first()
+    .catch(() => null);
+
+  if (!tokenRow || !tokenRow.user_id) {
+    return c.json({ error: 'Device sync token expired or revoked' }, 401);
+  }
+
+  const targetUid = String(tokenRow.user_id);
+  await db
+    .prepare('UPDATE device_notification_tokens SET last_polled_at = CURRENT_TIMESTAMP WHERE token_hash = ?')
+    .bind(tokenHash)
+    .run()
+    .catch(() => {});
+
+  const user = await db
+    .prepare('SELECT role, status, verification_status FROM users WHERE id = ?')
+    .bind(targetUid)
+    .first<any>()
+    .catch(() => null);
+  const notifs = await db.prepare(`
+    SELECT n.*, p.project_name
+    FROM notifications n
+    LEFT JOIN projects p ON n.project_id = p.id
+    WHERE n.user_id = ? AND COALESCE(n.is_read, 0) = 0
+    ORDER BY n.created_at DESC
+    LIMIT 25
+  `).bind(targetUid).all().catch(() => ({ results: [] }));
+
+  return c.json({
+    notifications: notifs.results || [],
+    verificationStatus: (user?.verification_status as string) || 'PENDING',
+    accountStatus: (user?.status as string) || 'ACTIVE',
+    role: (user?.role as string) || null,
+    serverTime: new Date().toISOString(),
+  });
+});
+
+app.post('/api/admin/notifications/send', async (c) => {
+  const uid = c.get('uid');
+  const db = c.env.DB;
+  const adminUser = await getUser(db, uid);
+  if (!adminUser || !['STUDIO_ADMIN', 'ADMIN'].includes(adminUser.role as string)) {
+    return c.json({ error: 'Forbidden: Admin access required' }, 403);
+  }
+  const body = await c.req.json().catch(() => ({}));
+  const targetUserId = String(body?.userId || '').trim();
+  const title = sanitizeText(String(body?.title || '').trim());
+  const message = sanitizeText(String(body?.message || '').trim());
+  const type = String(body?.type || 'ADMIN_ANNOUNCEMENT').trim().toUpperCase();
+  const projectId = body?.projectId ? String(body.projectId).trim() : null;
+
+  if (!targetUserId || !title || !message) {
+    return c.json({ error: 'userId, title, and message are required' }, 400);
+  }
+  const id = crypto.randomUUID();
+  await db
+    .prepare('INSERT INTO notifications (id, user_id, project_id, type, title, message) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(id, targetUserId, projectId, type, title, message)
+    .run();
+
+  return c.json({ success: true, id }, 201);
+});
+
 app.get('/api/notifications', async (c) => {
   const uid = c.get('uid');
   const db = c.env.DB;
@@ -7534,6 +7719,26 @@ const PUBLIC_RELEASE_DOWNLOADS: Record<
     sizeBytes: 112784425,
     sha256: '19A2B697769DD1A9B36AB23D74A13D245F9E6BA82ACB772A60469AC559157855',
   },
+  'ARCHI-DRAFT-Android-1.3.1.apk': {
+    objectKey: 'public-releases/v1.3.1/ARCHI-DRAFT-Android-1.3.1.apk',
+    downloadName: 'ARCHI-DRAFT-Android-1.3.1.apk',
+    contentType: 'application/vnd.android.package-archive',
+    platform: 'android',
+    variant: 'apk-universal',
+    version: '1.3.1',
+    sizeBytes: 80182032,
+    sha256: 'EFC049F8C1AFD3085702C3FF1CF894C7E66F160A68158D11E8101D741C9AAC61',
+  },
+  'ARCHI-DRAFT-Android-1.2.0.apk': {
+    objectKey: 'public-releases/v1.2.0/ARCHI-DRAFT-Android-1.2.0.apk',
+    downloadName: 'ARCHI-DRAFT-Android-1.2.0.apk',
+    contentType: 'application/vnd.android.package-archive',
+    platform: 'android',
+    variant: 'apk-universal',
+    version: '1.2.0',
+    sizeBytes: 80474752,
+    sha256: '77CA13AFC468D251F5F70326BD986304AA88FCBD6472C53DD3767A23E2305F2B',
+  },
   'ARCHI-DRAFT-Setup-1.1.0.exe': {
     objectKey: 'public-releases/v1.1.0/ARCHI-DRAFT-Setup-1.1.0.exe',
     downloadName: 'ARCHI-DRAFT-Setup-1.1.0.exe',
@@ -7574,24 +7779,48 @@ const PUBLIC_DOWNLOAD_ALIASES: Record<string, string> = {
   'portable.exe': 'ARCHI-DRAFT-Setup-1.2.0.exe',
   'archi-draft-portable-1.2.0-x64.exe': 'ARCHI-DRAFT-Setup-1.2.0.exe',
   'archi-draft-portable-1.1.0-x64.exe': 'ARCHI-DRAFT-Setup-1.2.0.exe',
+  'android': 'ARCHI-DRAFT-Android-1.3.1.apk',
+  'android-apk': 'ARCHI-DRAFT-Android-1.3.1.apk',
+  'apk': 'ARCHI-DRAFT-Android-1.3.1.apk',
+  'archi-draft-android-1.3.1.apk': 'ARCHI-DRAFT-Android-1.3.1.apk',
+  'archi-draft-android-1.3.0.apk': 'ARCHI-DRAFT-Android-1.3.1.apk',
+  'archi-draft-android-1.2.0.apk': 'ARCHI-DRAFT-Android-1.2.0.apk',
 };
 
 app.get('/api/public/downloads', async (c) => {
   const origin = new URL(c.req.url).origin;
   let v120Present = true;
+  let android131Present = true;
+  let android120Present = false;
   if (c.env.STORAGE && typeof c.env.STORAGE.head === 'function') {
     try {
-      const head = await c.env.STORAGE.head(
-        PUBLIC_RELEASE_DOWNLOADS['ARCHI-DRAFT-Setup-1.2.0.exe'].objectKey
-      );
-      v120Present = Boolean(head);
+      const [winHead, apk131Head, apk120Head] = await Promise.all([
+        c.env.STORAGE.head(
+          PUBLIC_RELEASE_DOWNLOADS['ARCHI-DRAFT-Setup-1.2.0.exe'].objectKey
+        ),
+        c.env.STORAGE.head(
+          PUBLIC_RELEASE_DOWNLOADS['ARCHI-DRAFT-Android-1.3.1.apk'].objectKey
+        ),
+        c.env.STORAGE.head(
+          PUBLIC_RELEASE_DOWNLOADS['ARCHI-DRAFT-Android-1.2.0.apk'].objectKey
+        ),
+      ]);
+      v120Present = Boolean(winHead);
+      android131Present = Boolean(apk131Head);
+      android120Present = Boolean(apk120Head);
     } catch (_) {
       v120Present = true;
+      android131Present = true;
     }
   }
   const activeVersion = v120Present ? '1.2.0' : '1.1.0';
   const releases = Object.entries(PUBLIC_RELEASE_DOWNLOADS)
-    .filter(([slug]) => v120Present || slug !== 'ARCHI-DRAFT-Setup-1.2.0.exe')
+    .filter(([slug]) => {
+      if (slug === 'ARCHI-DRAFT-Setup-1.2.0.exe') return v120Present;
+      if (slug === 'ARCHI-DRAFT-Android-1.3.1.apk') return android131Present;
+      if (slug === 'ARCHI-DRAFT-Android-1.2.0.apk') return !android131Present && android120Present;
+      return true;
+    })
     .map(([slug, meta]) => ({
       slug,
       downloadName: meta.downloadName,
@@ -7714,12 +7943,20 @@ app.on(['GET', 'HEAD'], '/api/public/downloads/:filename', async (c) => {
     : PUBLIC_DOWNLOAD_ALIASES[rawName.toLowerCase()];
   let meta = canonicalKey ? PUBLIC_RELEASE_DOWNLOADS[canonicalKey] : undefined;
 
-  // Graceful zero-downtime fallback on alias URLs if v1.2.0 binary is still uploading to R2
+  // Graceful zero-downtime fallback on alias URLs if latest binary is still uploading to R2
   if (isAlias && meta && canonicalKey === 'ARCHI-DRAFT-Setup-1.2.0.exe' && c.env.STORAGE?.head) {
     try {
       const head = await c.env.STORAGE.head(meta.objectKey);
       if (!head && PUBLIC_RELEASE_DOWNLOADS['ARCHI-DRAFT-Setup-1.1.0.exe']) {
         canonicalKey = 'ARCHI-DRAFT-Setup-1.1.0.exe';
+        meta = PUBLIC_RELEASE_DOWNLOADS[canonicalKey];
+      }
+    } catch (_) {}
+  } else if (isAlias && meta && canonicalKey === 'ARCHI-DRAFT-Android-1.3.1.apk' && c.env.STORAGE?.head) {
+    try {
+      const head = await c.env.STORAGE.head(meta.objectKey);
+      if (!head && PUBLIC_RELEASE_DOWNLOADS['ARCHI-DRAFT-Android-1.2.0.apk']) {
+        canonicalKey = 'ARCHI-DRAFT-Android-1.2.0.apk';
         meta = PUBLIC_RELEASE_DOWNLOADS[canonicalKey];
       }
     } catch (_) {}
@@ -7844,7 +8081,7 @@ app.post('/api/admin/credentials/:id/revoke', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const reason = (body?.reason || 'Formal revocation issued by administrative authority').trim();
 
-  const existing: any = await db.prepare('SELECT id, status FROM student_credentials WHERE id = ?').bind(credentialId).first();
+  const existing: any = await db.prepare('SELECT id, student_id, title, status FROM student_credentials WHERE id = ?').bind(credentialId).first();
   if (!existing) {
     return c.json({ error: 'Credential not found', code: 'NOT_FOUND' }, 404);
   }
@@ -7856,6 +8093,20 @@ app.post('/api/admin/credentials/:id/revoke', async (c) => {
         revocation_reason = ?
     WHERE id = ?
   `).bind(reason, credentialId).run();
+
+  if (existing.student_id) {
+    await db
+      .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+      .bind(
+        crypto.randomUUID(),
+        existing.student_id,
+        'CERTIFICATE_REVOKED',
+        'Certificate Status Updated',
+        `Your credential "${existing.title || credentialId}" has been revoked: ${reason}`
+      )
+      .run()
+      .catch(() => {});
+  }
 
   return c.json({
     success: true,
@@ -7877,7 +8128,7 @@ app.post('/api/admin/credentials/:id/reinstate', async (c) => {
 
   await ensureCertificateSchema(db);
 
-  const existing: any = await db.prepare('SELECT id, status FROM student_credentials WHERE id = ?').bind(credentialId).first();
+  const existing: any = await db.prepare('SELECT id, student_id, title, status FROM student_credentials WHERE id = ?').bind(credentialId).first();
   if (!existing) {
     return c.json({ error: 'Credential not found', code: 'NOT_FOUND' }, 404);
   }
@@ -7889,6 +8140,20 @@ app.post('/api/admin/credentials/:id/reinstate', async (c) => {
         revocation_reason = NULL
     WHERE id = ?
   `).bind(credentialId).run();
+
+  if (existing.student_id) {
+    await db
+      .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+      .bind(
+        crypto.randomUUID(),
+        existing.student_id,
+        'CERTIFICATE_REINSTATED',
+        'Certificate Reinstated',
+        `Your credential "${existing.title || credentialId}" has been reinstated and is active.`
+      )
+      .run()
+      .catch(() => {});
+  }
 
   return c.json({
     success: true,
@@ -9218,6 +9483,19 @@ app.patch('/api/admin/helpdesk/tickets/:id', async (c) => {
   }
 
   const updated = await db.prepare('SELECT * FROM helpdesk_tickets WHERE id = ?').bind(id).first();
+  if (existingTicket.user_id && body.status && body.status !== existingTicket.status) {
+    await db
+      .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+      .bind(
+        crypto.randomUUID(),
+        existingTicket.user_id,
+        'HELPDESK_UPDATED',
+        `Support Ticket ${body.status}`,
+        `Your support ticket "${existingTicket.title || id}" is now ${body.status}.${body.resolution_notes ? ' Note: ' + String(body.resolution_notes).slice(0, 140) : ''}`
+      )
+      .run()
+      .catch(() => {});
+  }
   return c.json({ success: true, ticket: updated });
 });
 
@@ -9232,7 +9510,7 @@ app.post('/api/admin/helpdesk/tickets/:id/comments', async (c) => {
   }
 
   const id = c.req.param('id');
-  const ticket = await db.prepare('SELECT id FROM helpdesk_tickets WHERE id = ?').bind(id).first();
+  const ticket: any = await db.prepare('SELECT id, user_id, title FROM helpdesk_tickets WHERE id = ?').bind(id).first();
   if (!ticket) return c.json({ error: 'Ticket not found' }, 404);
 
   const body = await c.req.json().catch(() => ({}));
@@ -9241,14 +9519,29 @@ app.post('/api/admin/helpdesk/tickets/:id/comments', async (c) => {
 
   const adminName = (user.name as string) || (user.email as string) || 'Administrator';
   const commentId = crypto.randomUUID();
+  const isInternal = body.is_internal !== false;
 
   await db
     .prepare(`
       INSERT INTO helpdesk_comments (id, ticket_id, author_id, author_name, author_role, comment, is_internal)
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `)
-    .bind(commentId, id, uid, adminName, user.role, sanitizeText(commentText), body.is_internal !== false ? 1 : 0)
+    .bind(commentId, id, uid, adminName, user.role, sanitizeText(commentText), isInternal ? 1 : 0)
     .run();
+
+  if (!isInternal && ticket.user_id) {
+    await db
+      .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+      .bind(
+        crypto.randomUUID(),
+        ticket.user_id,
+        'HELPDESK_REPLY',
+        'New Reply on Support Ticket',
+        `Studio Support replied on "${ticket.title || id}": ${sanitizeText(commentText).slice(0, 140)}`
+      )
+      .run()
+      .catch(() => {});
+  }
 
   await db
     .prepare(`

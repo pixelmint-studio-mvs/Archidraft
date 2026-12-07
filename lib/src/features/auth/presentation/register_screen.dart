@@ -10,6 +10,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/auth_error_mapper.dart';
 import '../../../core/utils/validators.dart';
 import '../../../shared/widgets/glass_card.dart';
+import '../../../shared/widgets/hexagonal_monogram_3d_viewer.dart';
 import '../../legal/providers/legal_providers.dart';
 import '../../payments/domain/subscription_models.dart';
 import '../../payments/providers/payment_providers.dart';
@@ -392,24 +393,39 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final feeLabel = formatInrAmount(configuredAmtInr);
     final isLoading = authState.isLoading || paymentState.isBusy;
     final theme = Theme.of(context);
+    final isCompactMobile = MediaQuery.sizeOf(context).width < 480;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
+            padding: EdgeInsets.symmetric(
+              horizontal: isCompactMobile ? 16.0 : AppSpacing.xl,
+              vertical: isCompactMobile ? 20.0 : AppSpacing.xl,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: GlassCard(
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  padding: EdgeInsets.all(
+                    isCompactMobile ? 20.0 : AppSpacing.xl,
+                  ),
                   child: Form(
                     key: _formKey,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        const Center(
+                          child: HexagonalMonogram3DViewer(
+                            width: 68,
+                            height: 68,
+                            autoRotate: true,
+                            rotationSpeed: '36deg',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         Text(
                           'ARCHI DRAFT',
                           style: theme.textTheme.headlineMedium?.copyWith(
@@ -818,28 +834,53 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           const SizedBox(height: 24),
                         ],
 
-                        FilledButton(
-                          onPressed: isLoading ? null : _handleRegister,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.primaryContainer,
-                            padding: const EdgeInsets.symmetric(vertical: 20),
-                          ),
-                          child: isLoading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: isLoading ? null : _handleRegister,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primaryContainer,
+                              minimumSize: const Size(double.infinity, 52),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                            ),
+                            child: isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      if (requiresAnnualPayment &&
+                                          _recoveredPaidIntent == null) ...[
+                                        const Icon(
+                                          Icons.lock_open_rounded,
+                                          size: 18,
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      Flexible(
+                                        child: Text(
+                                          !requiresAnnualPayment
+                                              ? 'CREATE ACCOUNT'
+                                              : (_recoveredPaidIntent != null
+                                                  ? 'COMPLETE REGISTRATION'
+                                                  : 'PAY $feeLabel & CREATE ACCOUNT'),
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                )
-                              : Text(
-                                  !requiresAnnualPayment
-                                      ? 'CREATE ACCOUNT'
-                                      : (_recoveredPaidIntent != null
-                                          ? 'COMPLETE REGISTRATION'
-                                          : 'PAY $feeLabel & CREATE ACCOUNT'),
-                                ),
+                          ),
                         ),
                         const SizedBox(height: 24),
 

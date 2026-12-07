@@ -2293,6 +2293,18 @@ export function registerPaymentRoutes(
         ),
     ]);
 
+    await db
+      .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+      .bind(
+        crypto.randomUUID(),
+        targetUserId,
+        'SUBSCRIPTION_GRANTED',
+        'Annual Access Activated',
+        `Studio Administration granted ${durationDays} days of complimentary ${roleUpper} access.`
+      )
+      .run()
+      .catch(() => {});
+
     return c.json({
       success: true,
       entitlementId: entId,
@@ -2346,6 +2358,18 @@ export function registerPaymentRoutes(
           JSON.stringify({ reason, previousStatus: ent.status, expiresAt: ent.expires_at })
         ),
     ]);
+
+    await db
+      .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+      .bind(
+        crypto.randomUUID(),
+        ent.user_id,
+        'SUBSCRIPTION_REVOKED',
+        'Membership Access Updated',
+        `Your membership entitlement was revoked by administration: ${reason}`
+      )
+      .run()
+      .catch(() => {});
 
     return c.json({ success: true, entitlementId: entId, status: 'REVOKED' });
   });
@@ -2419,6 +2443,18 @@ export function registerPaymentRoutes(
         ),
     ]);
 
+    await db
+      .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+      .bind(
+        crypto.randomUUID(),
+        ent.user_id,
+        'SUBSCRIPTION_REINSTATED',
+        'Membership Access Reinstated',
+        'Your annual membership entitlement has been reinstated and is active.'
+      )
+      .run()
+      .catch(() => {});
+
     return c.json({ success: true, entitlementId: entId, status: 'ACTIVE' });
   });
 
@@ -2476,6 +2512,18 @@ export function registerPaymentRoutes(
           JSON.stringify({ reason, extendDays, oldExpiry: ent.expires_at, newExpiry })
         ),
     ]);
+
+    await db
+      .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+      .bind(
+        crypto.randomUUID(),
+        ent.user_id,
+        'SUBSCRIPTION_EXTENDED',
+        'Membership Extended',
+        `Your annual membership access has been extended by +${extendDays} days.`
+      )
+      .run()
+      .catch(() => {});
 
     return c.json({ success: true, entitlementId: entId, oldExpiry: ent.expires_at, newExpiry });
   });
@@ -2596,6 +2644,21 @@ export function registerPaymentRoutes(
     }
 
     await executeDbBatch(db, batch);
+
+    const notifyRefundUid = tx.user_id || tx.auth_uid;
+    if (notifyRefundUid) {
+      await db
+        .prepare('INSERT INTO notifications (id, user_id, type, title, message) VALUES (?, ?, ?, ?, ?)')
+        .bind(
+          crypto.randomUUID(),
+          notifyRefundUid,
+          'PAYMENT_REFUNDED',
+          'Payment Refund Initiated',
+          `A refund of INR ${Math.round(verifiedRefund.amountPaise / 100)} (${verifiedRefund.status}) has been processed for your account.`
+        )
+        .run()
+        .catch(() => {});
+    }
 
     return c.json({
       success: true,

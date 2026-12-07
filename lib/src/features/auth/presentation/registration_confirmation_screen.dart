@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/notifications/widgets/mobile_notification_permission_banner.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/glass_card.dart';
+import '../../../shared/widgets/hexagonal_monogram_3d_viewer.dart';
 import '../domain/user_profile.dart';
 import '../providers/auth_providers.dart';
 
@@ -92,21 +94,36 @@ class _RegistrationConfirmationScreenState
     final userEmail = profile?.email ?? (regStatus?['email'] as String? ?? '');
     final role = profile?.role ?? (regStatus?['role'] as String? ?? '');
 
+    final isCompactMobile = MediaQuery.sizeOf(context).width < 480;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
+            padding: EdgeInsets.all(
+              isCompactMobile ? 16.0 : AppSpacing.xl,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 580),
               child: GlassCard(
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  padding: EdgeInsets.all(
+                    isCompactMobile ? 20.0 : AppSpacing.xl,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const Center(
+                        child: HexagonalMonogram3DViewer(
+                          width: 64,
+                          height: 64,
+                          autoRotate: true,
+                          rotationSpeed: '36deg',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
                       // Header Brand
                       Text(
                         'ARCHI DRAFT',
@@ -220,6 +237,10 @@ class _RegistrationConfirmationScreenState
                         ),
                       ),
                       const SizedBox(height: 24),
+
+                      MobileNotificationPermissionBanner(
+                        isPendingRegistration: isPending,
+                      ),
 
                       // Submission Details Card
                       Container(
@@ -419,10 +440,16 @@ class _RegistrationConfirmationScreenState
                         FilledButton.icon(
                           onPressed: () => context.go('/'),
                           icon: const Icon(Icons.arrow_forward),
-                          label: const Text('PROCEED TO ARCHI DRAFT'),
+                          label: const Text(
+                            'PROCEED TO ARCHI DRAFT',
+                            textAlign: TextAlign.center,
+                          ),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primaryContainer,
-                            padding: const EdgeInsets.symmetric(vertical: 18),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 16,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -442,12 +469,18 @@ class _RegistrationConfirmationScreenState
                                   ),
                                 )
                               : const Icon(Icons.refresh),
-                          label: Text(_isRefreshing
-                              ? 'CHECKING STATUS...'
-                              : 'REFRESH STATUS'),
+                          label: Text(
+                            _isRefreshing
+                                ? 'CHECKING STATUS...'
+                                : 'REFRESH STATUS',
+                            textAlign: TextAlign.center,
+                          ),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primaryContainer,
-                            padding: const EdgeInsets.symmetric(vertical: 18),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 16,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -458,7 +491,10 @@ class _RegistrationConfirmationScreenState
                         icon: const Icon(Icons.logout, size: 18),
                         label: const Text('SIGN OUT'),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
                           side: const BorderSide(color: AppColors.outlineVariant),
                         ),
                       ),

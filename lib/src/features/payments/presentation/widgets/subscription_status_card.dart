@@ -185,18 +185,35 @@ class SubscriptionStatusCard extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              Wrap(
-                children: [
-                  FilledButton.icon(
-                    onPressed: () => context.push('/subscription'),
-                    icon: const Icon(Icons.payment, size: 18),
-                    label: Text(
-                      entitled
-                          ? 'Manage / Renew Early ($feeLabel)'
-                          : 'Activate Annual Access ($feeLabel)',
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => context.push('/subscription'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
                     ),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.payment, size: 18),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          entitled
+                              ? 'Manage / Renew Early ($feeLabel)'
+                              : 'Activate Annual Access ($feeLabel)',
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ],

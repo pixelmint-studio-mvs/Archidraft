@@ -1,47 +1,17 @@
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
-class DesktopShellInfo {
-  final bool isElectronDesktop;
-  final bool isWindowsPlatform;
-  final String? installedDesktopVersion;
-  final String userAgent;
-
-  const DesktopShellInfo({
-    required this.isElectronDesktop,
-    required this.isWindowsPlatform,
-    this.installedDesktopVersion,
-    this.userAgent = '',
-  });
-
-  static DesktopShellInfo fromUserAgent(String ua, {bool defaultWindows = false}) {
-    final trimmed = ua.trim();
-    final isElectron = RegExp(r'\bElectron/', caseSensitive: false).hasMatch(trimmed);
-    final isWin = defaultWindows ||
-        (RegExp(r'Windows|Win64|Win32', caseSensitive: false).hasMatch(trimmed) &&
-            !RegExp(r'Android', caseSensitive: false).hasMatch(trimmed));
-
-    String? version;
-    final match = RegExp(
-      r'(?:archidraftdesktop|archidraft-desktop-win|archi[\s_-]*draft)/(\d+\.\d+\.\d+)',
-      caseSensitive: false,
-    ).firstMatch(trimmed);
-    if (match != null) {
-      version = match.group(1);
-    }
-
-    return DesktopShellInfo(
-      isElectronDesktop: isElectron,
-      isWindowsPlatform: isWin,
-      installedDesktopVersion: version,
-      userAgent: trimmed,
-    );
-  }
-}
+import 'desktop_shell_info_model.dart';
+export 'desktop_shell_info_model.dart';
 
 DesktopShellInfo readPlatformDesktopShellInfo() {
-  return const DesktopShellInfo(
+  final isAndroid = Platform.isAndroid;
+  return DesktopShellInfo(
     isElectronDesktop: false,
-    isWindowsPlatform: true,
+    isWindowsPlatform: !isAndroid,
+    isAndroidApp: isAndroid,
+    isAndroidPlatform: isAndroid,
+    installedAndroidVersion: isAndroid ? '1.3.1' : null,
   );
 }
 

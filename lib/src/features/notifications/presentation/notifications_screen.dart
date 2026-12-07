@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/notifications/widgets/mobile_notification_permission_banner.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/app_state_widgets.dart';
@@ -108,6 +109,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const MobileNotificationPermissionBanner(),
               // 1. Header Card
               NotificationHeaderCard(
                 subtitle:
@@ -421,6 +423,7 @@ class _DraughtsmanNotificationsScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const MobileNotificationPermissionBanner(),
               NotificationHeaderCard(
                 subtitle:
                     'Direct notifications on assignments, engineering remarks, and review cycles.',

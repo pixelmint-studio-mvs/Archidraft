@@ -2,8 +2,8 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 import 'package:web/web.dart' as web;
 
-import 'desktop_shell_info_stub.dart';
-export 'desktop_shell_info_stub.dart' show DesktopShellInfo;
+import 'desktop_shell_info_model.dart';
+export 'desktop_shell_info_model.dart' show DesktopShellInfo;
 
 DesktopShellInfo readPlatformDesktopShellInfo() {
   try {

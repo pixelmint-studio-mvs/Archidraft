@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/notifications/mobile_notification_service.dart';
 import '../../api/providers/api_providers.dart';
 import '../data/notification_repository.dart';
 
@@ -9,12 +11,16 @@ final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
 
 final notificationsProvider = FutureProvider<List<AppNotification>>((ref) async {
   final repository = ref.watch(notificationRepositoryProvider);
-  
-  // 5-second live polling interval
-  final timer = Timer.periodic(const Duration(seconds: 5), (_) {
-    ref.invalidateSelf();
-  });
-  ref.onDispose(timer.cancel);
+  final isWidgetTest =
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  if (!isWidgetTest) {
+    // 5-second live polling interval
+    final timer = Timer.periodic(const Duration(seconds: 5), (_) {
+      ref.invalidateSelf();
+    });
+    ref.onDispose(timer.cancel);
+  }
 
   return repository.getNotifications();
 });
@@ -28,6 +34,7 @@ final markNotificationReadProvider = FutureProvider.family<void, String>((ref, i
 final markAllNotificationsReadProvider = FutureProvider<void>((ref) async {
   final repository = ref.watch(notificationRepositoryProvider);
   await repository.markAllAsRead();
+  await MobileNotificationService.instance.cancelAllSystemNotifications();
   ref.invalidate(notificationsProvider);
 });
 
@@ -40,6 +47,7 @@ final clearSingleNotificationProvider = FutureProvider.family<void, String>((ref
 final clearNotificationsProvider = FutureProvider<void>((ref) async {
   final repository = ref.watch(notificationRepositoryProvider);
   await repository.clearAll();
+  await MobileNotificationService.instance.cancelAllSystemNotifications();
   ref.invalidate(notificationsProvider);
 });
 

@@ -501,7 +501,10 @@ class _LegalOnboardingScreenState extends ConsumerState<LegalOnboardingScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.onPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               child: _isSubmitting
@@ -514,6 +517,7 @@ class _LegalOnboardingScreenState extends ConsumerState<LegalOnboardingScreen> {
                       isPreLogin
                           ? 'Agree & Continue to Login'
                           : (isReacceptance ? 'Accept Updated Terms & Continue' : 'Agree & Enter Workspace'),
+                      textAlign: TextAlign.center,
                       style: AppTypography.buttonText.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
@@ -534,10 +538,16 @@ class _LegalOnboardingScreenState extends ConsumerState<LegalOnboardingScreen> {
                         }
                       },
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                child: const Text('Decline & Return to Role Selection'),
+                child: const Text(
+                  'Decline & Return to Role Selection',
+                  textAlign: TextAlign.center,
+                ),
               ),
             ],
           ],

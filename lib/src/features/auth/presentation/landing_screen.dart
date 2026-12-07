@@ -451,7 +451,7 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-/// Official Windows Desktop Download & Live Update Card at the bottom of LandingScreen.
+/// Official Desktop / Mobile Download & Live Update Card at the bottom of LandingScreen.
 class _DesktopAppDownloadSection extends ConsumerWidget {
   const _DesktopAppDownloadSection();
 
@@ -460,7 +460,13 @@ class _DesktopAppDownloadSection extends ConsumerWidget {
     final release =
         ref.watch(appUpdateProvider).value ?? AppReleaseInfo.fallback();
     final isDesktopShell = release.isElectronDesktop;
+    final isAndroidApp = release.isAndroidApp;
+    final isAndroidPackage = release.isAndroidPackage || isAndroidApp;
+    final isInstalledNative = isDesktopShell || isAndroidApp;
     final hasUpdate = release.isUpdateAvailable;
+    final installedVersion = isAndroidApp
+        ? release.installedAndroidVersion
+        : release.installedDesktopVersion;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -494,7 +500,9 @@ class _DesktopAppDownloadSection extends ConsumerWidget {
                 child: Icon(
                   hasUpdate
                       ? Icons.system_update_alt_rounded
-                      : Icons.desktop_windows_rounded,
+                      : (isAndroidPackage
+                          ? Icons.android_rounded
+                          : Icons.desktop_windows_rounded),
                   size: 22,
                   color: AppColors.secondary,
                 ),
@@ -506,10 +514,16 @@ class _DesktopAppDownloadSection extends ConsumerWidget {
                   children: [
                     Text(
                       hasUpdate
-                          ? 'LIVE DESKTOP UPDATE AVAILABLE'
-                          : (isDesktopShell
-                              ? 'OFFICIAL WINDOWS DESKTOP ACTIVE'
-                              : 'WINDOWS DESKTOP APPLICATION'),
+                          ? (isAndroidApp
+                              ? 'LIVE ANDROID UPDATE AVAILABLE'
+                              : 'LIVE DESKTOP UPDATE AVAILABLE')
+                          : (isAndroidApp
+                              ? 'OFFICIAL ANDROID APP ACTIVE'
+                              : (isDesktopShell
+                                  ? 'OFFICIAL WINDOWS DESKTOP ACTIVE'
+                                  : (isAndroidPackage
+                                      ? 'ANDROID MOBILE APPLICATION'
+                                      : 'WINDOWS DESKTOP APPLICATION'))),
                       style: AppTypography.labelMonoSm.copyWith(
                         color: AppColors.secondary,
                         fontWeight: FontWeight.w700,
@@ -520,7 +534,7 @@ class _DesktopAppDownloadSection extends ConsumerWidget {
                     Text(
                       hasUpdate
                           ? 'Upgrade ARCHI DRAFT to v${release.latestVersion}'
-                          : 'ARCHI DRAFT v${release.latestVersion} • ${release.publisher}',
+                          : 'ARCHI DRAFT v${isAndroidApp ? (installedVersion ?? release.latestVersion) : release.latestVersion} • ${release.publisher}',
                       style: AppTypography.bodyMd.copyWith(
                         color: AppColors.primary,
                         fontWeight: FontWeight.w700,
@@ -529,10 +543,14 @@ class _DesktopAppDownloadSection extends ConsumerWidget {
                     const SizedBox(height: 4),
                     Text(
                       hasUpdate
-                          ? 'Installed: ${release.installedDesktopVersion != null ? 'v${release.installedDesktopVersion}' : 'Older version'} • Download & update directly inside the app.'
-                          : (isDesktopShell
-                              ? 'Official 64-bit Windows Studio Edition published by ${release.publisher}.'
-                              : 'Windows 10/11 (x64 • ${release.formattedSizeMb}) • Per-user installer by ${release.publisher} (no admin prompt required).'),
+                          ? 'Installed: ${installedVersion != null ? 'v$installedVersion' : 'Older version'} • ${isAndroidApp ? 'Download & install the latest official APK.' : 'Download & update directly inside the app.'}'
+                          : (isAndroidApp
+                              ? 'Official Android Studio Edition published by ${release.publisher}.'
+                              : (isDesktopShell
+                                  ? 'Official 64-bit Windows Studio Edition published by ${release.publisher}.'
+                                  : (isAndroidPackage
+                                      ? 'Android 7.0+ (APK • ${release.formattedSizeMb}) • Official Android build published by ${release.publisher}.'
+                                      : 'Windows 10/11 (x64 • ${release.formattedSizeMb}) • Per-user installer by ${release.publisher} (no admin prompt required).'))),
                       style: AppTypography.bodySm.copyWith(
                         color: AppColors.onSurfaceVariant,
                       ),
@@ -542,7 +560,7 @@ class _DesktopAppDownloadSection extends ConsumerWidget {
               ),
             ],
           ),
-          if (!isDesktopShell || hasUpdate) ...[
+          if (!isInstalledNative || hasUpdate) ...[
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
@@ -571,8 +589,12 @@ class _DesktopAppDownloadSection extends ConsumerWidget {
                 ),
                 label: Text(
                   hasUpdate
-                      ? 'Update Installed App to v${release.latestVersion} (.exe)'
-                      : 'Download Windows Setup v${release.latestVersion} (.exe)',
+                      ? (isAndroidApp
+                          ? 'Update Android App to v${release.latestVersion} (.apk)'
+                          : 'Update Installed App to v${release.latestVersion} (.exe)')
+                      : (isAndroidPackage
+                          ? 'Download Android APK v${release.latestVersion} (.apk)'
+                          : 'Download Windows Setup v${release.latestVersion} (.exe)'),
                   style: AppTypography.buttonText.copyWith(
                     color: hasUpdate ? Colors.white : AppColors.secondary,
                     fontWeight: FontWeight.w600,
@@ -583,7 +605,9 @@ class _DesktopAppDownloadSection extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'First-run tip: If Windows SmartScreen displays "Windows protected your PC", click More info -> Run anyway.',
+              isAndroidPackage
+                  ? 'Install tip: Tap the downloaded .apk in Downloads or notifications and allow "Install unknown apps" if prompted by Android.'
+                  : 'First-run tip: If Windows SmartScreen displays "Windows protected your PC", click More info -> Run anyway.',
               style: AppTypography.bodySm.copyWith(
                 fontSize: 11,
                 color: AppColors.outline,

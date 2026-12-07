@@ -1,9 +1,9 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/data/api_client.dart';
-import '../../api/providers/api_providers.dart';
 import '../domain/app_notification.dart';
 
 export '../domain/app_notification.dart';
+export '../providers/notification_providers.dart'
+    show notificationRepositoryProvider, notificationsProvider;
 
 class NotificationRepository {
   final ApiClient _apiClient;
@@ -21,6 +21,38 @@ class NotificationRepository {
   }
 
   Future<List<AppNotification>> fetchNotifications() => getNotifications();
+
+  Future<String?> registerDeviceSyncToken({
+    String platform = 'android',
+    String? deviceLabel,
+  }) async {
+    try {
+      final response = await _apiClient.post(
+        '/api/notifications/device-sync/register',
+        body: {
+          'platform': platform,
+          'deviceLabel': ?deviceLabel,
+        },
+      );
+      if (response is Map<String, dynamic>) {
+        return response['syncToken']?.toString();
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> unregisterDeviceSyncToken({String? syncToken}) async {
+    try {
+      await _apiClient.post(
+        '/api/notifications/device-sync/unregister',
+        body: {
+          if (syncToken != null && syncToken.isNotEmpty) 'syncToken': syncToken,
+        },
+      );
+    } catch (_) {}
+  }
 
   Future<void> markAsRead(String id) async {
     try {
@@ -50,13 +82,3 @@ class NotificationRepository {
     }
   }
 }
-
-final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  return NotificationRepository(apiClient);
-});
-
-final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>((ref) async {
-  final repository = ref.watch(notificationRepositoryProvider);
-  return await repository.getNotifications();
-});

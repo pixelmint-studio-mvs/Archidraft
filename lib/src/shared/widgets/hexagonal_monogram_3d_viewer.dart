@@ -32,7 +32,7 @@ class HexagonalMonogram3DViewer extends StatefulWidget {
     this.interactive = false,
     this.respectReducedMotion = false,
     this.assetPath = 'assets/models/architectural_hexagonal_monogram.glb',
-    this.fallbackImagePath = 'assets/images/draughtsman_logo.jpeg',
+    this.fallbackImagePath = 'assets/images/archidraft_monogram_dark.png',
   });
 
   @override

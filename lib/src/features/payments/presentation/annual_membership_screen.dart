@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_card.dart';
+import '../../../shared/widgets/hexagonal_monogram_3d_viewer.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../domain/subscription_models.dart';
 import '../providers/payment_providers.dart';
@@ -74,9 +75,26 @@ class AnnualMembershipScreen extends ConsumerWidget {
                 },
               )
             : null,
-        title: Text(
-          'Annual Membership',
-          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const HexagonalMonogram3DViewer(
+              width: 26,
+              height: 26,
+              autoRotate: true,
+              rotationSpeed: '36deg',
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'Annual Membership',
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
         ),
         actions: [
           IconButton(
@@ -100,7 +118,9 @@ class AnnualMembershipScreen extends ConsumerWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
+            padding: EdgeInsets.all(
+              MediaQuery.sizeOf(context).width < 480 ? 16.0 : AppSpacing.xl,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
               child: Column(
@@ -108,7 +128,11 @@ class AnnualMembershipScreen extends ConsumerWidget {
                 children: [
                   GlassCard(
                     child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      padding: EdgeInsets.all(
+                        MediaQuery.sizeOf(context).width < 480
+                            ? 18.0
+                            : AppSpacing.xl,
+                      ),
                       child: subAsync.when(
                         loading: () => const Padding(
                           padding: EdgeInsets.all(32),
@@ -284,7 +308,7 @@ class AnnualMembershipScreen extends ConsumerWidget {
                               const SizedBox(height: 20),
                               SizedBox(
                                 width: double.infinity,
-                                child: FilledButton.icon(
+                                child: FilledButton(
                                   onPressed: flowState.isBusy
                                       ? null
                                       : () async {
@@ -313,13 +337,31 @@ class AnnualMembershipScreen extends ConsumerWidget {
                                           }
                                         },
                                   style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 18),
+                                    minimumSize: const Size(double.infinity, 52),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 16,
+                                    ),
                                   ),
-                                  icon: const Icon(Icons.lock_open_rounded),
-                                  label: Text(
-                                    entitled
-                                        ? 'RENEW EARLY FOR +365 DAYS ($feeLabel)'
-                                        : 'PAY $feeLabel & ACTIVATE 365-DAY ACCESS',
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        Icons.lock_open_rounded,
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          entitled
+                                              ? 'RENEW EARLY FOR +365 DAYS ($feeLabel)'
+                                              : 'PAY $feeLabel & ACTIVATE 365-DAY ACCESS',
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),

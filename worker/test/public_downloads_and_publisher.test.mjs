@@ -128,4 +128,160 @@ test('Public Downloads Manifest & Publisher Attribution Suite', async (t) => {
     assert.equal(body.businessProfile.grievance_officer_name, 'DRAUGHTSMAN STUDIO');
     assert.ok(!JSON.stringify(body).toUpperCase().includes('MOSIN'));
   });
+
+  await t.test('4. Android APK v1.3.1 appears in manifest once in R2 and serves APK content-type cleanly', async () => {
+    const envWithAndroidApk = {
+      STORAGE: {
+        async head(key) {
+          if (
+            key === 'public-releases/v1.2.0/ARCHI-DRAFT-Setup-1.2.0.exe'
+          ) {
+            return { size: 112784425, httpEtag: '"etag-win-120"' };
+          }
+          if (
+            key === 'public-releases/v1.3.1/ARCHI-DRAFT-Android-1.3.1.apk'
+          ) {
+            return { size: 80182032, httpEtag: '"etag-apk-131"' };
+          }
+          return null;
+        },
+        async get(key) {
+          if (
+            key === 'public-releases/v1.3.1/ARCHI-DRAFT-Android-1.3.1.apk'
+          ) {
+            return {
+              body: new ReadableStream({
+                start(controller) {
+                  controller.enqueue(new Uint8Array([80, 75, 3, 4]));
+                  controller.close();
+                },
+              }),
+              size: 80182032,
+              httpEtag: '"etag-apk-131"',
+            };
+          }
+          return null;
+        },
+      },
+    };
+
+    const listRes = await app.fetch(
+      new Request('https://archi-draft-worker.imserratex.workers.dev/api/public/downloads'),
+      envWithAndroidApk,
+    );
+    assert.equal(listRes.status, 200);
+    const listBody = await listRes.json();
+    const apkItem = listBody.releases.find(
+      (r) => r.slug === 'ARCHI-DRAFT-Android-1.3.1.apk',
+    );
+    assert.ok(apkItem);
+    assert.equal(apkItem.platform, 'android');
+    assert.equal(apkItem.version, '1.3.1');
+    assert.equal(apkItem.sizeBytes, 80182032);
+    assert.equal(
+      apkItem.sha256,
+      'EFC049F8C1AFD3085702C3FF1CF894C7E66F160A68158D11E8101D741C9AAC61',
+    );
+
+    const apkRes = await app.fetch(
+      new Request(
+        'https://archi-draft-worker.imserratex.workers.dev/api/public/downloads/android-apk',
+      ),
+      envWithAndroidApk,
+    );
+    assert.equal(apkRes.status, 200);
+    assert.equal(
+      apkRes.headers.get('content-type'),
+      'application/vnd.android.package-archive',
+    );
+    assert.match(
+      apkRes.headers.get('content-disposition') || '',
+      /ARCHI-DRAFT-Android-1\.3\.1\.apk/,
+    );
+  });
+
+  await t.test('5. Closed-app background device-notifications endpoint rejects missing token and delivers unread admin approvals', async () => {
+    const rawSyncToken = 'a'.repeat(64);
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(rawSyncToken),
+    );
+    const expectedHash = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    const mockDb = {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            return {
+              async run() {
+                return { success: true };
+              },
+              async first() {
+                if (sql.includes('FROM device_notification_tokens')) {
+                  return args[0] === expectedHash
+                    ? { user_id: 'student_pending_1' }
+                    : null;
+                }
+                if (sql.includes('FROM users')) {
+                  return {
+                    id: 'student_pending_1',
+                    identification_number: 'ST_01',
+                    role: 'STUDENT',
+                    status: 'ACTIVE',
+                    verification_status: 'APPROVED',
+                  };
+                }
+                return null;
+              },
+              async all() {
+                if (sql.includes('FROM notifications')) {
+                  return {
+                    results: [
+                      {
+                        id: 'notif_reg_approved_1',
+                        user_id: 'student_pending_1',
+                        type: 'REGISTRATION_APPROVED',
+                        title: 'Registration Approved',
+                        message:
+                          'Your registration and qualification proof have been approved. Welcome to Archi Draft!',
+                        is_read: 0,
+                        created_at: new Date().toISOString(),
+                      },
+                    ],
+                  };
+                }
+                return { results: [] };
+              },
+            };
+          },
+          async run() {
+            return { success: true };
+          },
+        };
+      },
+    };
+
+    const unauthRes = await app.fetch(
+      new Request(
+        'https://archi-draft-worker.imserratex.workers.dev/api/public/device-notifications',
+      ),
+      { DB: mockDb },
+    );
+    assert.equal(unauthRes.status, 401);
+
+    const pollRes = await app.fetch(
+      new Request(
+        'https://archi-draft-worker.imserratex.workers.dev/api/public/device-notifications',
+        { headers: { 'X-Device-Sync-Token': rawSyncToken } },
+      ),
+      { DB: mockDb },
+    );
+    assert.equal(pollRes.status, 200);
+    const pollBody = await pollRes.json();
+    assert.equal(pollBody.verificationStatus, 'APPROVED');
+    assert.equal(pollBody.notifications.length, 1);
+    assert.equal(pollBody.notifications[0].type, 'REGISTRATION_APPROVED');
+  });
 });

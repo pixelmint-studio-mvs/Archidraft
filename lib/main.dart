@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'firebase_options.dart';
+import 'src/core/notifications/mobile_notification_service.dart';
 import 'src/core/router/app_router.dart';
 import 'src/core/theme/app_theme.dart';
 import 'src/features/api/data/api_client.dart';
 import 'src/features/auth/providers/auth_providers.dart';
+import 'src/features/notifications/providers/notification_providers.dart';
 import 'src/features/payments/providers/payment_providers.dart';
 import 'src/shared/widgets/3d/monogram_viewer_stub.dart'
     if (dart.library.ui_web) 'src/shared/widgets/3d/monogram_viewer_web.dart';
@@ -67,6 +69,10 @@ class _ArchiDraftAppState extends ConsumerState<ArchiDraftApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && !_isRunningInTest) {
       _syncLivePortalConfig();
+      if (Firebase.apps.isNotEmpty &&
+          ref.read(authStateChangesProvider).value != null) {
+        ref.invalidate(notificationsProvider);
+      }
     }
   }
 
@@ -99,6 +105,35 @@ class _ArchiDraftAppState extends ConsumerState<ArchiDraftApp>
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
+    if (!_isRunningInTest) {
+      MobileNotificationService.instance.attachRouterCallback((route) {
+        router.go(route);
+      });
+      final currentUser = Firebase.apps.isNotEmpty
+          ? ref.watch(authStateChangesProvider).value
+          : null;
+      if (currentUser != null) {
+        final notifSnapshot = ref.watch(notificationsProvider).value;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          MobileNotificationService.instance.ensureAuthenticatedDeviceSync(
+            uid: currentUser.uid,
+            repository: ref.read(notificationRepositoryProvider),
+            existingNotifications: notifSnapshot ?? const [],
+          );
+          if (notifSnapshot != null) {
+            MobileNotificationService.instance.handleLiveNotificationsSnapshot(
+              uid: currentUser.uid,
+              notifications: notifSnapshot,
+              onRegistrationDecisionReceived: () {
+                ref.invalidate(userProfileProvider);
+                ref.invalidate(registrationStatusProvider);
+              },
+            );
+          }
+        });
+      }
+    }
     return MaterialApp.router(
       title: 'Archi Draft',
       debugShowCheckedModeBanner: false,
